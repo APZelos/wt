@@ -1,9 +1,5 @@
 package git
 
-import "errors"
-
-var ErrRunnerNotProvided = errors.New("runner not provided")
-
 type Client struct {
 	runner Runner
 }
