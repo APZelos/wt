@@ -9,6 +9,10 @@ import (
 
 type ExactMatcher struct{}
 
+func NewExactMatcher() *ExactMatcher {
+	return &ExactMatcher{}
+}
+
 func (m ExactMatcher) Match(ctx context.Context, candidates []zw.Candidate, query string) ([]zw.Candidate, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

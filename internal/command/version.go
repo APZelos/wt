@@ -11,15 +11,13 @@ var (
 	Version = "dev"
 )
 
-var version = &cobra.Command{
-	Use:   "version",
-	Short: "Print version information",
-	RunE: func(cmd *cobra.Command, args []string) error {
-		_, err := fmt.Fprintf(cmd.OutOrStdout(), "zw %s\n", Version)
-		return err
-	},
-}
-
-func init() {
-	root.AddCommand(version)
+func NewVersionCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   "version",
+		Short: "Print version information",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			_, err := fmt.Fprintf(cmd.OutOrStdout(), "zw %s\n", Version)
+			return err
+		},
+	}
 }
