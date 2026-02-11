@@ -9,31 +9,28 @@ import (
 )
 
 func Test_ListWorktrees(t *testing.T) {
-	t.Run("should parse single worktree output", func(t *testing.T) {
-		runner := new(MockRunner)
-		runner.On("Run", mock.Anything, mock.Anything).Return(`worktree /home/username/project
+	tests := []struct {
+		name   string
+		stdout string
+		want   []git.Worktree
+	}{
+		{
+			name: "should parse single worktree output",
+			stdout: `worktree /home/username/project
 HEAD abc123def456
 branch refs/heads/main
 
-`, "", nil)
-
-		gitClient := git.New(git.WithRunner(runner))
-
-		got, err := gitClient.ListWorktrees(t.Context())
-		want := []git.Worktree{
-			{
-				Path:   "/home/username/project",
-				Branch: "refs/heads/main",
+`,
+			want: []git.Worktree{
+				{
+					Path:   "/home/username/project",
+					Branch: "refs/heads/main",
+				},
 			},
-		}
-
-		assert.NoError(t, err)
-		assert.Equal(t, want, got)
-	})
-
-	t.Run("should parse multiple worktree output", func(t *testing.T) {
-		runner := new(MockRunner)
-		runner.On("Run", mock.Anything, mock.Anything).Return(`worktree /home/username/project
+		},
+		{
+			name: "should parse multiple worktree output",
+			stdout: `worktree /home/username/project
 HEAD abc123def456
 branch refs/heads/main
 
@@ -41,52 +38,52 @@ worktree /home/username/project-issue-123
 HEAD def456abc123
 branch refs/heads/issue-123
 
-	 `, "", nil)
-
-		gitClient := git.New(git.WithRunner(runner))
-
-		got, err := gitClient.ListWorktrees(t.Context())
-		want := []git.Worktree{
-			{
-				Path:   "/home/username/project",
-				Branch: "refs/heads/main",
+`,
+			want: []git.Worktree{
+				{
+					Path:   "/home/username/project",
+					Branch: "refs/heads/main",
+				},
+				{
+					Path:   "/home/username/project-issue-123",
+					Branch: "refs/heads/issue-123",
+				},
 			},
-			{
-				Path:   "/home/username/project-issue-123",
-				Branch: "refs/heads/issue-123",
-			},
-		}
-
-		assert.NoError(t, err)
-		assert.Equal(t, want, got)
-	})
-
-	t.Run("should parse output without trailing new line", func(t *testing.T) {
-		runner := new(MockRunner)
-		runner.On("Run", mock.Anything, mock.Anything).Return(`worktree /home/username/project
+		},
+		{
+			name: "should parse output without trailing new line",
+			stdout: `worktree /home/username/project
 HEAD abc123def456
 branch refs/heads/main
 
 worktree /home/username/project-issue-123
 HEAD def456abc123
-branch refs/heads/issue-123`, "", nil)
-
-		gitClient := git.New(git.WithRunner(runner))
-
-		got, err := gitClient.ListWorktrees(t.Context())
-		want := []git.Worktree{
-			{
-				Path:   "/home/username/project",
-				Branch: "refs/heads/main",
+branch refs/heads/issue-123`,
+			want: []git.Worktree{
+				{
+					Path:   "/home/username/project",
+					Branch: "refs/heads/main",
+				},
+				{
+					Path:   "/home/username/project-issue-123",
+					Branch: "refs/heads/issue-123",
+				},
 			},
-			{
-				Path:   "/home/username/project-issue-123",
-				Branch: "refs/heads/issue-123",
-			},
-		}
+		},
+	}
 
-		assert.NoError(t, err)
-		assert.Equal(t, want, got)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runner := new(MockRunner)
+			runner.On("Run", mock.Anything, mock.Anything).Return(tt.stdout, "", nil)
 
-	})
+			gitClient := git.New(git.WithRunner(runner))
+
+			got, err := gitClient.ListWorktrees(t.Context())
+
+			assert.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+			runner.AssertExpectations(t)
+		})
+	}
 }
