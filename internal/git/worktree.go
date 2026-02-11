@@ -7,13 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/apzelos/zw"
 )
 
 var (
 	ErrMalformedWorktreePorcelain = errors.New("malformed git worktree porcelain output")
 )
 
-func (client *Client) ListWorktrees(ctx context.Context) ([]Worktree, error) {
+func (client *Client) ListWorktrees(ctx context.Context) ([]zw.Candidate, error) {
 	stdout, stderr, err := client.runner.Run(ctx, "worktree", "list", "--porcelain")
 	if err != nil {
 		// TODO: map CommandError to more useful errors
@@ -28,20 +30,37 @@ func (client *Client) ListWorktrees(ctx context.Context) ([]Worktree, error) {
 		return nil, err
 	}
 
-	return worktreeList, nil
+	// TODO: when Candidate shape and the relationship between Candidate and worktree become more stable
+	// we can map the stdout directly to Candidate instead of having worktree as an intermediate layer.
+	candidates := make([]zw.Candidate, 0, len(worktreeList))
+	for _, worktree := range worktreeList {
+		if strings.TrimSpace(worktree.Branch) == "" {
+			// TODO: Handle detached HEAD worktrees once candidate representation is defined.
+			// One options could be to introduce a new candidate type and use the path's base name for Name.
+			continue
+		}
+
+		candidates = append(candidates, zw.Candidate{
+			Type: zw.CandidateTypeWorktree,
+			Name: strings.TrimPrefix(worktree.Branch, "refs/heads/"),
+			Ref:  worktree.Path,
+		})
+	}
+
+	return candidates, nil
 }
 
-type Worktree struct {
+type worktree struct {
 	Path   string
 	Branch string
 }
 
-func parseWorktreeListPorcelain(data []byte) ([]Worktree, error) {
-	list := make([]Worktree, 0, bytes.Count(data, []byte("\nworktree ")))
+func parseWorktreeListPorcelain(data []byte) ([]worktree, error) {
+	list := make([]worktree, 0, bytes.Count(data, []byte("\nworktree ")))
 
 	scanner := bufio.NewScanner(bytes.NewReader(data))
 
-	var current *Worktree
+	var current *worktree
 	flush := func() error {
 		if current == nil {
 			return nil
@@ -68,12 +87,12 @@ func parseWorktreeListPorcelain(data []byte) ([]Worktree, error) {
 		key, value, _ := strings.Cut(line, " ")
 		switch key {
 		case "worktree":
-			// Woktree records start with "worktree /path/to/worktree
+			// Worktree records start with "worktree /path/to/worktree".
 			if err := flush(); err != nil {
 				return nil, err
 			}
 
-			current = &Worktree{}
+			current = &worktree{}
 			current.Path = value
 		case "branch":
 			if current == nil {
