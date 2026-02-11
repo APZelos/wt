@@ -7,6 +7,10 @@ A failing test should be understandable from the test output alone.
 - Use **`t.Run("should …")`** to describe behavior
 - Put **conditions and expectations** in the subtest name, not the function name
 
+## Package
+
+Tests should most of the time follow the `[package_name]_test` pattern and not be in the same base package as the implementation. That way we avoid testing implementation details.
+
 ## Format
 
 ```go
