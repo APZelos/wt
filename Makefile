@@ -1,3 +1,11 @@
+.PHONY: format
+format:
+	gofmt -w .
+
+.PHONY: lint
+lint:
+	golangci-lint run ./...
+
 .PHONY: build
 build:
 	go build -o bin/zw ./cmd/zw

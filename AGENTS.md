@@ -5,7 +5,7 @@
 Your changes should be accompanied by the appropriate validations that ensure that the intended behavior/functionality behaves as expected both on happy and unhappy paths.
 You should also always ensure that the rest of the functionality has not being broken after your changes.
 
-Always run `make build` and `make test` after you applied any changes as well as when your tasks is done and fix any errors.
+Always run `make format`, `make lint`, `make build` and `make test` after you applied any changes as well as when your tasks is done and fix any errors.
 
 ## Go
 
@@ -29,14 +29,14 @@ Use constructors to define component behavior and validate required collaborator
 #### Naming
 
 - If a package exposes a single constructor, use:
-  - `Deps` for required collaborators
-  - `Options` for optional behavior
+    - `Deps` for required collaborators
+    - `Options` for optional behavior
 - If a package exposes multiple constructors, prefix names with the constructor context:
-  - `RootCommandDeps`, `RootCommandOptions`
-  - `InitCommandDeps`, `InitCommandOptions`
+    - `RootCommandDeps`, `RootCommandOptions`
+    - `InitCommandDeps`, `InitCommandOptions`
 - Constructor functions should read naturally:
-  - `New(deps Deps) (*Client, error)`
-  - `NewRootCommand(deps RootCommandDeps) (*cobra.Command, error)`
+    - `New(deps Deps) (*Client, error)`
+    - `NewRootCommand(deps RootCommandDeps) (*cobra.Command, error)`
 
 #### Good examples
 
