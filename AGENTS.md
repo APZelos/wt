@@ -12,6 +12,7 @@ Always run `make format`, `make lint`, `make build` and `make test` after you ap
 ### Best practices
 
 - In general interfaces should be declared at the consumer level and not the implementation level
+- Do not use single letters for variable names. Use the smallest word that conveys the variable purpose.
 
 ### Constructor pattern
 
