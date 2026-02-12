@@ -15,9 +15,25 @@ import (
 )
 
 func Test_RootCommand(t *testing.T) {
+	t.Run("should return constructor error when worktree lister dependency is missing", func(t *testing.T) {
+		cmd, err := command.NewRootCommand(command.RootCommandDeps{Matcher: &stubMatcher{}})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "worktree lister is required")
+		assert.Nil(t, cmd)
+	})
+
+	t.Run("should return constructor error when matcher dependency is missing", func(t *testing.T) {
+		cmd, err := command.NewRootCommand(command.RootCommandDeps{WorktreeLister: &stubWorktreeLister{}})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "matcher is required")
+		assert.Nil(t, cmd)
+	})
+
 	t.Run("should print matched worktree path when exact match is found after query normalization", func(t *testing.T) {
-		cmd := command.NewRootCommand(
-			command.WithWorktreeLister(&stubWorktreeLister{
+		cmd := mustNewRootCommand(t, command.RootCommandDeps{
+			WorktreeLister: &stubWorktreeLister{
 				candidates: []zw.Candidate{
 					{
 						Display: "main",
@@ -36,9 +52,9 @@ func Test_RootCommand(t *testing.T) {
 						},
 					},
 				},
-			}),
-			command.WithMatcher(match.NewExactMatcher()),
-		)
+			},
+			Matcher: match.NewExactMatcher(),
+		})
 
 		stdout, stderr, err := executeCommand(cmd, "  my-feature  ")
 
@@ -48,8 +64,8 @@ func Test_RootCommand(t *testing.T) {
 	})
 
 	t.Run("should print matched worktree path when query matches directory term", func(t *testing.T) {
-		cmd := command.NewRootCommand(
-			command.WithWorktreeLister(&stubWorktreeLister{
+		cmd := mustNewRootCommand(t, command.RootCommandDeps{
+			WorktreeLister: &stubWorktreeLister{
 				candidates: []zw.Candidate{
 					{
 						Display: "my-feature",
@@ -60,9 +76,9 @@ func Test_RootCommand(t *testing.T) {
 						},
 					},
 				},
-			}),
-			command.WithMatcher(match.NewExactMatcher()),
-		)
+			},
+			Matcher: match.NewExactMatcher(),
+		})
 
 		stdout, stderr, err := executeCommand(cmd, "review")
 
@@ -72,10 +88,10 @@ func Test_RootCommand(t *testing.T) {
 	})
 
 	t.Run("should print help when query is missing", func(t *testing.T) {
-		cmd := command.NewRootCommand(
-			command.WithWorktreeLister(&stubWorktreeLister{}),
-			command.WithMatcher(&stubMatcher{}),
-		)
+		cmd := mustNewRootCommand(t, command.RootCommandDeps{
+			WorktreeLister: &stubWorktreeLister{},
+			Matcher:        &stubMatcher{},
+		})
 
 		stdout, stderr, err := executeCommand(cmd)
 
@@ -85,10 +101,10 @@ func Test_RootCommand(t *testing.T) {
 	})
 
 	t.Run("should return error when normalized query is empty", func(t *testing.T) {
-		cmd := command.NewRootCommand(
-			command.WithWorktreeLister(&stubWorktreeLister{}),
-			command.WithMatcher(&stubMatcher{}),
-		)
+		cmd := mustNewRootCommand(t, command.RootCommandDeps{
+			WorktreeLister: &stubWorktreeLister{},
+			Matcher:        &stubMatcher{},
+		})
 
 		stdout, stderr, err := executeCommand(cmd, "   ")
 
@@ -100,10 +116,10 @@ func Test_RootCommand(t *testing.T) {
 
 	t.Run("should return listing error when worktree listing fails", func(t *testing.T) {
 		listingErr := errors.New("failed to list worktrees")
-		cmd := command.NewRootCommand(
-			command.WithWorktreeLister(&stubWorktreeLister{err: listingErr}),
-			command.WithMatcher(&stubMatcher{}),
-		)
+		cmd := mustNewRootCommand(t, command.RootCommandDeps{
+			WorktreeLister: &stubWorktreeLister{err: listingErr},
+			Matcher:        &stubMatcher{},
+		})
 
 		stdout, stderr, err := executeCommand(cmd, "my-feature")
 
@@ -115,12 +131,12 @@ func Test_RootCommand(t *testing.T) {
 
 	t.Run("should return matcher error when exact matching fails", func(t *testing.T) {
 		matchErr := errors.New("failed to match query")
-		cmd := command.NewRootCommand(
-			command.WithWorktreeLister(&stubWorktreeLister{
+		cmd := mustNewRootCommand(t, command.RootCommandDeps{
+			WorktreeLister: &stubWorktreeLister{
 				candidates: []zw.Candidate{{Display: "my-feature", Target: "/Users/me/src/zw-my-feature"}},
-			}),
-			command.WithMatcher(&stubMatcher{err: matchErr}),
-		)
+			},
+			Matcher: &stubMatcher{err: matchErr},
+		})
 
 		stdout, stderr, err := executeCommand(cmd, "my-feature")
 
@@ -131,8 +147,8 @@ func Test_RootCommand(t *testing.T) {
 	})
 
 	t.Run("should return clear error when exact match is not found", func(t *testing.T) {
-		cmd := command.NewRootCommand(
-			command.WithWorktreeLister(&stubWorktreeLister{
+		cmd := mustNewRootCommand(t, command.RootCommandDeps{
+			WorktreeLister: &stubWorktreeLister{
 				candidates: []zw.Candidate{{
 					Display: "main",
 					Target:  "/Users/me/src/zw-main",
@@ -140,9 +156,9 @@ func Test_RootCommand(t *testing.T) {
 						{Value: "main", Source: zw.MatchTermSourceBranch},
 					},
 				}},
-			}),
-			command.WithMatcher(match.NewExactMatcher()),
-		)
+			},
+			Matcher: match.NewExactMatcher(),
+		})
 
 		stdout, stderr, err := executeCommand(cmd, "my-feature")
 
@@ -153,8 +169,8 @@ func Test_RootCommand(t *testing.T) {
 	})
 
 	t.Run("should return clear error when multiple exact matches are found", func(t *testing.T) {
-		cmd := command.NewRootCommand(
-			command.WithWorktreeLister(&stubWorktreeLister{
+		cmd := mustNewRootCommand(t, command.RootCommandDeps{
+			WorktreeLister: &stubWorktreeLister{
 				candidates: []zw.Candidate{
 					{
 						Display: "my-feature",
@@ -167,9 +183,9 @@ func Test_RootCommand(t *testing.T) {
 						Terms:   []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}},
 					},
 				},
-			}),
-			command.WithMatcher(match.NewExactMatcher()),
-		)
+			},
+			Matcher: match.NewExactMatcher(),
+		})
 
 		stdout, stderr, err := executeCommand(cmd, "my-feature")
 
@@ -178,16 +194,15 @@ func Test_RootCommand(t *testing.T) {
 		assert.Empty(t, stdout)
 		assert.Empty(t, stderr)
 	})
+}
 
-	t.Run("should include version subcommand when command is created with NewRootCommand", func(t *testing.T) {
-		cmd := command.NewRootCommand()
+func mustNewRootCommand(t *testing.T, deps command.RootCommandDeps) *cobra.Command {
+	t.Helper()
 
-		stdout, stderr, err := executeCommand(cmd, "version")
+	cmd, err := command.NewRootCommand(deps)
+	require.NoError(t, err)
 
-		require.NoError(t, err)
-		assert.Contains(t, stdout, "zw ")
-		assert.Empty(t, stderr)
-	})
+	return cmd
 }
 
 func executeCommand(cmd *cobra.Command, args ...string) (stdout string, stderr string, err error) {

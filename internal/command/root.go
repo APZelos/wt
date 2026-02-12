@@ -2,12 +2,11 @@ package command
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/apzelos/zw"
-	"github.com/apzelos/zw/internal/git"
-	"github.com/apzelos/zw/internal/match"
 	"github.com/spf13/cobra"
 )
 
@@ -19,29 +18,18 @@ type Matcher interface {
 	Match(ctx context.Context, candidates []zw.Candidate, query string) ([]zw.Candidate, error)
 }
 
-type RootConfig struct {
-	worktreeLister WorktreeLister
-	matcher        Matcher
+type RootCommandDeps struct {
+	WorktreeLister WorktreeLister
+	Matcher        Matcher
 }
 
-type RootOption func(*RootConfig)
-
-func NewRootCommand(opts ...RootOption) *cobra.Command {
-	config := &RootConfig{}
-	for _, opt := range opts {
-		if opt == nil {
-			continue
-		}
-
-		opt(config)
+func NewRootCommand(deps RootCommandDeps) (*cobra.Command, error) {
+	if deps.WorktreeLister == nil {
+		return nil, errors.New("worktree lister is required")
 	}
 
-	if config.worktreeLister == nil {
-		config.worktreeLister = git.New()
-	}
-
-	if config.matcher == nil {
-		config.matcher = match.NewExactMatcher()
+	if deps.Matcher == nil {
+		return nil, errors.New("matcher is required")
 	}
 
 	rootCommand := &cobra.Command{
@@ -60,12 +48,12 @@ func NewRootCommand(opts ...RootOption) *cobra.Command {
 				return fmt.Errorf("query cannot be empty")
 			}
 
-			candidates, err := config.worktreeLister.ListWorktrees(cmd.Context())
+			candidates, err := deps.WorktreeLister.ListWorktrees(cmd.Context())
 			if err != nil {
 				return err
 			}
 
-			matches, err := config.matcher.Match(cmd.Context(), candidates, query)
+			matches, err := deps.Matcher.Match(cmd.Context(), candidates, query)
 			if err != nil {
 				return err
 			}
@@ -82,28 +70,9 @@ func NewRootCommand(opts ...RootOption) *cobra.Command {
 		},
 	}
 
-	rootCommand.AddCommand(NewInitCommand())
-	rootCommand.AddCommand(NewVersionCommand())
-
-	return rootCommand
-}
-
-func WithWorktreeLister(worktreeLister WorktreeLister) RootOption {
-	return func(config *RootConfig) {
-		config.worktreeLister = worktreeLister
-	}
-}
-
-func WithMatcher(matcher Matcher) RootOption {
-	return func(config *RootConfig) {
-		config.matcher = matcher
-	}
+	return rootCommand, nil
 }
 
 func normalizeRootQueryInput(input string) string {
 	return strings.TrimSpace(input)
-}
-
-func Execute() error {
-	return NewRootCommand().Execute()
 }

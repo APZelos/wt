@@ -1,27 +1,19 @@
 package git
 
+import "errors"
+
 type Client struct {
 	runner Runner
 }
 
-func New(opts ...Option) *Client {
-	client := &Client{}
-
-	for _, opt := range opts {
-		opt(client)
-	}
-
-	if client.runner == nil {
-		client.runner = &ExecRunner{}
-	}
-
-	return client
+type Deps struct {
+	Runner Runner
 }
 
-type Option func(*Client)
-
-func WithRunner(runner Runner) Option {
-	return func(client *Client) {
-		client.runner = runner
+func New(deps Deps) (*Client, error) {
+	if deps.Runner == nil {
+		return nil, errors.New("runner is required")
 	}
+
+	return &Client{runner: deps.Runner}, nil
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/apzelos/zw/internal/git"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_ListWorktrees(t *testing.T) {
@@ -144,7 +145,8 @@ branch refs/heads/main
 			runner := new(MockRunner)
 			runner.On("Run", mock.Anything, mock.Anything).Return(tt.stdout, "", nil)
 
-			gitClient := git.New(git.WithRunner(runner))
+			gitClient, err := git.New(git.Deps{Runner: runner})
+			require.NoError(t, err)
 
 			got, err := gitClient.ListWorktrees(t.Context())
 

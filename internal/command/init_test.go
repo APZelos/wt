@@ -10,7 +10,7 @@ import (
 
 func Test_InitCommand(t *testing.T) {
 	t.Run("should print script to stdout for zw init zsh", func(t *testing.T) {
-		stdout, stderr, err := executeCommand(command.NewRootCommand(), "init", "zsh")
+		stdout, stderr, err := executeCommand(command.NewInitCommand(), "zsh")
 
 		require.NoError(t, err)
 		assert.Contains(t, stdout, "zw() {")
@@ -19,7 +19,7 @@ func Test_InitCommand(t *testing.T) {
 	})
 
 	t.Run("should normalize shell input before rendering script", func(t *testing.T) {
-		stdout, stderr, err := executeCommand(command.NewRootCommand(), "init", "  ZSH  ")
+		stdout, stderr, err := executeCommand(command.NewInitCommand(), "  ZSH  ")
 
 		require.NoError(t, err)
 		assert.Contains(t, stdout, "zw() {")
@@ -28,7 +28,7 @@ func Test_InitCommand(t *testing.T) {
 	})
 
 	t.Run("should return usage error when shell arg is missing", func(t *testing.T) {
-		stdout, _, err := executeCommand(command.NewRootCommand(), "init")
+		stdout, _, err := executeCommand(command.NewInitCommand())
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "missing shell argument")
@@ -37,7 +37,7 @@ func Test_InitCommand(t *testing.T) {
 	})
 
 	t.Run("should return usage error when extra args are provided", func(t *testing.T) {
-		stdout, _, err := executeCommand(command.NewRootCommand(), "init", "zsh", "extra")
+		stdout, _, err := executeCommand(command.NewInitCommand(), "zsh", "extra")
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "accepts 1 arg(s)")
@@ -46,7 +46,7 @@ func Test_InitCommand(t *testing.T) {
 	})
 
 	t.Run("should return clear unsupported shell error for unknown shell", func(t *testing.T) {
-		stdout, _, err := executeCommand(command.NewRootCommand(), "init", "fish")
+		stdout, _, err := executeCommand(command.NewInitCommand(), "fish")
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, `unsupported shell "fish" (supported: zsh)`)
