@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/apzelos/zw"
@@ -35,16 +36,25 @@ func (client *Client) ListWorktrees(ctx context.Context) ([]zw.Candidate, error)
 	candidates := make([]zw.Candidate, 0, len(worktreeList))
 	for _, worktree := range worktreeList {
 		if strings.TrimSpace(worktree.Branch) == "" {
-			// TODO: Handle detached HEAD worktrees once candidate representation is defined.
-			// One options could be to introduce a new candidate type and use the path's base name for Name.
+			// TODO: Handle detached HEAD worktrees once commit-based terms are defined.
 			continue
 		}
 
-		candidates = append(candidates, zw.Candidate{
-			Type: zw.CandidateTypeWorktree,
-			Name: strings.TrimPrefix(worktree.Branch, "refs/heads/"),
-			Ref:  worktree.Path,
-		})
+		branchName := strings.TrimSpace(strings.TrimPrefix(worktree.Branch, "refs/heads/"))
+		directoryName := strings.TrimSpace(filepath.Base(strings.TrimSpace(worktree.Path)))
+
+		candidate := zw.Candidate{
+			Type:    zw.CandidateTypeWorktree,
+			Display: branchName,
+			Target:  worktree.Path,
+		}
+
+		candidate.AddTerms(
+			zw.MatchTerm{Value: branchName, Source: zw.MatchTermSourceBranch},
+			zw.MatchTerm{Value: directoryName, Source: zw.MatchTermSourceDirectory},
+		)
+
+		candidates = append(candidates, candidate)
 	}
 
 	return candidates, nil

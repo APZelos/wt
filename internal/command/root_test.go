@@ -19,8 +19,22 @@ func Test_RootCommand(t *testing.T) {
 		cmd := command.NewRootCommand(
 			command.WithWorktreeLister(&stubWorktreeLister{
 				candidates: []zw.Candidate{
-					{Name: "main", Ref: "/Users/me/src/zw-main"},
-					{Name: "My-Feature", Ref: "/Users/me/src/zw-my-feature"},
+					{
+						Display: "main",
+						Target:  "/Users/me/src/zw-main",
+						Terms: []zw.MatchTerm{
+							{Value: "main", Source: zw.MatchTermSourceBranch},
+							{Value: "zw-main", Source: zw.MatchTermSourceDirectory},
+						},
+					},
+					{
+						Display: "My-Feature",
+						Target:  "/Users/me/src/zw-my-feature",
+						Terms: []zw.MatchTerm{
+							{Value: "My-Feature", Source: zw.MatchTermSourceBranch},
+							{Value: "zw-my-feature", Source: zw.MatchTermSourceDirectory},
+						},
+					},
 				},
 			}),
 			command.WithMatcher(match.NewExactMatcher()),
@@ -30,6 +44,30 @@ func Test_RootCommand(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, "/Users/me/src/zw-my-feature\n", stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should print matched worktree path when query matches directory term", func(t *testing.T) {
+		cmd := command.NewRootCommand(
+			command.WithWorktreeLister(&stubWorktreeLister{
+				candidates: []zw.Candidate{
+					{
+						Display: "my-feature",
+						Target:  "/Users/me/src/review",
+						Terms: []zw.MatchTerm{
+							{Value: "my-feature", Source: zw.MatchTermSourceBranch},
+							{Value: "review", Source: zw.MatchTermSourceDirectory},
+						},
+					},
+				},
+			}),
+			command.WithMatcher(match.NewExactMatcher()),
+		)
+
+		stdout, stderr, err := executeCommand(cmd, "review")
+
+		require.NoError(t, err)
+		assert.Equal(t, "/Users/me/src/review\n", stdout)
 		assert.Empty(t, stderr)
 	})
 
@@ -79,7 +117,7 @@ func Test_RootCommand(t *testing.T) {
 		matchErr := errors.New("failed to match query")
 		cmd := command.NewRootCommand(
 			command.WithWorktreeLister(&stubWorktreeLister{
-				candidates: []zw.Candidate{{Name: "my-feature", Ref: "/Users/me/src/zw-my-feature"}},
+				candidates: []zw.Candidate{{Display: "my-feature", Target: "/Users/me/src/zw-my-feature"}},
 			}),
 			command.WithMatcher(&stubMatcher{err: matchErr}),
 		)
@@ -95,7 +133,13 @@ func Test_RootCommand(t *testing.T) {
 	t.Run("should return clear error when exact match is not found", func(t *testing.T) {
 		cmd := command.NewRootCommand(
 			command.WithWorktreeLister(&stubWorktreeLister{
-				candidates: []zw.Candidate{{Name: "main", Ref: "/Users/me/src/zw-main"}},
+				candidates: []zw.Candidate{{
+					Display: "main",
+					Target:  "/Users/me/src/zw-main",
+					Terms: []zw.MatchTerm{
+						{Value: "main", Source: zw.MatchTermSourceBranch},
+					},
+				}},
 			}),
 			command.WithMatcher(match.NewExactMatcher()),
 		)
@@ -112,8 +156,16 @@ func Test_RootCommand(t *testing.T) {
 		cmd := command.NewRootCommand(
 			command.WithWorktreeLister(&stubWorktreeLister{
 				candidates: []zw.Candidate{
-					{Name: "my-feature", Ref: "/Users/me/src/zw-my-feature-a"},
-					{Name: "my-feature", Ref: "/Users/me/src/zw-my-feature-b"},
+					{
+						Display: "my-feature",
+						Target:  "/Users/me/src/zw-my-feature-a",
+						Terms:   []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}},
+					},
+					{
+						Display: "my-feature",
+						Target:  "/Users/me/src/zw-my-feature-b",
+						Terms:   []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}},
+					},
 				},
 			}),
 			command.WithMatcher(match.NewExactMatcher()),

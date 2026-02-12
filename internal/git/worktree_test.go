@@ -24,9 +24,13 @@ branch refs/heads/main
 `,
 			want: []zw.Candidate{
 				{
-					Type: zw.CandidateTypeWorktree,
-					Name: "main",
-					Ref:  "/home/username/project",
+					Type:    zw.CandidateTypeWorktree,
+					Display: "main",
+					Target:  "/home/username/project",
+					Terms: []zw.MatchTerm{
+						{Value: "main", Source: zw.MatchTermSourceBranch},
+						{Value: "project", Source: zw.MatchTermSourceDirectory},
+					},
 				},
 			},
 		},
@@ -43,14 +47,22 @@ branch refs/heads/issue-123
 `,
 			want: []zw.Candidate{
 				{
-					Type: zw.CandidateTypeWorktree,
-					Name: "main",
-					Ref:  "/home/username/project",
+					Type:    zw.CandidateTypeWorktree,
+					Display: "main",
+					Target:  "/home/username/project",
+					Terms: []zw.MatchTerm{
+						{Value: "main", Source: zw.MatchTermSourceBranch},
+						{Value: "project", Source: zw.MatchTermSourceDirectory},
+					},
 				},
 				{
-					Type: zw.CandidateTypeWorktree,
-					Name: "issue-123",
-					Ref:  "/home/username/project-issue-123",
+					Type:    zw.CandidateTypeWorktree,
+					Display: "issue-123",
+					Target:  "/home/username/project-issue-123",
+					Terms: []zw.MatchTerm{
+						{Value: "issue-123", Source: zw.MatchTermSourceBranch},
+						{Value: "project-issue-123", Source: zw.MatchTermSourceDirectory},
+					},
 				},
 			},
 		},
@@ -65,14 +77,22 @@ HEAD def456abc123
 branch refs/heads/issue-123`,
 			want: []zw.Candidate{
 				{
-					Type: zw.CandidateTypeWorktree,
-					Name: "main",
-					Ref:  "/home/username/project",
+					Type:    zw.CandidateTypeWorktree,
+					Display: "main",
+					Target:  "/home/username/project",
+					Terms: []zw.MatchTerm{
+						{Value: "main", Source: zw.MatchTermSourceBranch},
+						{Value: "project", Source: zw.MatchTermSourceDirectory},
+					},
 				},
 				{
-					Type: zw.CandidateTypeWorktree,
-					Name: "issue-123",
-					Ref:  "/home/username/project-issue-123",
+					Type:    zw.CandidateTypeWorktree,
+					Display: "issue-123",
+					Target:  "/home/username/project-issue-123",
+					Terms: []zw.MatchTerm{
+						{Value: "issue-123", Source: zw.MatchTermSourceBranch},
+						{Value: "project-issue-123", Source: zw.MatchTermSourceDirectory},
+					},
 				},
 			},
 		},
@@ -89,9 +109,31 @@ detached
 `,
 			want: []zw.Candidate{
 				{
-					Type: zw.CandidateTypeWorktree,
-					Name: "main",
-					Ref:  "/home/username/project",
+					Type:    zw.CandidateTypeWorktree,
+					Display: "main",
+					Target:  "/home/username/project",
+					Terms: []zw.MatchTerm{
+						{Value: "main", Source: zw.MatchTermSourceBranch},
+						{Value: "project", Source: zw.MatchTermSourceDirectory},
+					},
+				},
+			},
+		},
+		{
+			name: "should deduplicate identical terms from different sources",
+			stdout: `worktree /home/username/main
+HEAD abc123def456
+branch refs/heads/main
+
+`,
+			want: []zw.Candidate{
+				{
+					Type:    zw.CandidateTypeWorktree,
+					Display: "main",
+					Target:  "/home/username/main",
+					Terms: []zw.MatchTerm{
+						{Value: "main", Source: zw.MatchTermSourceBranch},
+					},
 				},
 			},
 		},

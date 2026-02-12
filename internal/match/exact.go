@@ -18,7 +18,8 @@ func (m ExactMatcher) Match(ctx context.Context, candidates []zw.Candidate, quer
 		return nil, err
 	}
 
-	if query == "" {
+	normalizedQuery := strings.TrimSpace(query)
+	if normalizedQuery == "" {
 		return nil, nil
 	}
 
@@ -29,8 +30,11 @@ func (m ExactMatcher) Match(ctx context.Context, candidates []zw.Candidate, quer
 	}
 
 	for _, candidate := range candidates {
-		if strings.EqualFold(candidate.Name, query) {
-			matches = append(matches, candidate)
+		for _, term := range candidate.Terms {
+			if strings.EqualFold(term.Value, normalizedQuery) {
+				matches = append(matches, candidate)
+				break
+			}
 		}
 	}
 

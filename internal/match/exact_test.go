@@ -19,7 +19,15 @@ func Test_ExactMatcher_Match(t *testing.T) {
 		}
 
 		cloned := make([]zw.Candidate, len(candidates))
-		copy(cloned, candidates)
+		for i, candidate := range candidates {
+			cloned[i] = candidate
+			if candidate.Terms == nil {
+				continue
+			}
+
+			cloned[i].Terms = make([]zw.MatchTerm, len(candidate.Terms))
+			copy(cloned[i].Terms, candidate.Terms)
+		}
 
 		return cloned
 	}
@@ -33,66 +41,108 @@ func Test_ExactMatcher_Match(t *testing.T) {
 		{
 			name: "should return a single match among multiple candidates",
 			candidates: []zw.Candidate{
-				{Name: "main"},
-				{Name: "my-feature"},
-				{Name: "issue-482"},
+				{Display: "main", Terms: []zw.MatchTerm{{Value: "main", Source: zw.MatchTermSourceBranch}}},
+				{Display: "my-feature", Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}},
+				{Display: "issue-482", Terms: []zw.MatchTerm{{Value: "issue-482", Source: zw.MatchTermSourceBranch}}},
 			},
 			query: "my-feature",
-			want:  []zw.Candidate{{Name: "my-feature"}},
+			want: []zw.Candidate{
+				{Display: "my-feature", Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}},
+			},
 		},
 		{
 			name: "should preserve all candidate fields when matched",
 			candidates: []zw.Candidate{
 				{
-					Type: zw.CandidateTypeWorktree,
-					Name: "my-feature",
-					Ref:  "/Users/me/src/zw-my-feature",
+					Type:    zw.CandidateTypeWorktree,
+					Display: "my-feature",
+					Target:  "/Users/me/src/review",
+					Terms: []zw.MatchTerm{
+						{Value: "my-feature", Source: zw.MatchTermSourceBranch},
+						{Value: "review", Source: zw.MatchTermSourceDirectory},
+					},
 				},
 			},
-			query: "my-feature",
+			query: "review",
 			want: []zw.Candidate{
 				{
-					Type: zw.CandidateTypeWorktree,
-					Name: "my-feature",
-					Ref:  "/Users/me/src/zw-my-feature",
+					Type:    zw.CandidateTypeWorktree,
+					Display: "my-feature",
+					Target:  "/Users/me/src/review",
+					Terms: []zw.MatchTerm{
+						{Value: "my-feature", Source: zw.MatchTermSourceBranch},
+						{Value: "review", Source: zw.MatchTermSourceDirectory},
+					},
 				},
 			},
 		},
 		{
-			name: "should return all candidates when multiple names match",
+			name: "should return all candidates when multiple terms match",
 			candidates: []zw.Candidate{
-				{Name: "my-feature", Ref: "/Users/me/src/zw-my-feature-a"},
-				{Name: "my-feature", Ref: "/Users/me/src/zw-my-feature-b"},
+				{
+					Display: "my-feature-a",
+					Target:  "/Users/me/src/review-a",
+					Terms: []zw.MatchTerm{
+						{Value: "my-feature-a", Source: zw.MatchTermSourceBranch},
+						{Value: "review", Source: zw.MatchTermSourceDirectory},
+					},
+				},
+				{
+					Display: "my-feature-b",
+					Target:  "/Users/me/src/review-b",
+					Terms: []zw.MatchTerm{
+						{Value: "my-feature-b", Source: zw.MatchTermSourceBranch},
+						{Value: "review", Source: zw.MatchTermSourceDirectory},
+					},
+				},
 			},
-			query: "my-feature",
+			query: "review",
 			want: []zw.Candidate{
-				{Name: "my-feature", Ref: "/Users/me/src/zw-my-feature-a"},
-				{Name: "my-feature", Ref: "/Users/me/src/zw-my-feature-b"},
+				{
+					Display: "my-feature-a",
+					Target:  "/Users/me/src/review-a",
+					Terms: []zw.MatchTerm{
+						{Value: "my-feature-a", Source: zw.MatchTermSourceBranch},
+						{Value: "review", Source: zw.MatchTermSourceDirectory},
+					},
+				},
+				{
+					Display: "my-feature-b",
+					Target:  "/Users/me/src/review-b",
+					Terms: []zw.MatchTerm{
+						{Value: "my-feature-b", Source: zw.MatchTermSourceBranch},
+						{Value: "review", Source: zw.MatchTermSourceDirectory},
+					},
+				},
 			},
 		},
 		{
-			name:       "should match case-insensitively",
-			candidates: []zw.Candidate{{Name: "My-Feature"}},
-			query:      "my-feature",
-			want:       []zw.Candidate{{Name: "My-Feature"}},
+			name: "should match case-insensitively",
+			candidates: []zw.Candidate{
+				{Display: "My-Feature", Terms: []zw.MatchTerm{{Value: "My-Feature", Source: zw.MatchTermSourceBranch}}},
+			},
+			query: "my-feature",
+			want: []zw.Candidate{
+				{Display: "My-Feature", Terms: []zw.MatchTerm{{Value: "My-Feature", Source: zw.MatchTermSourceBranch}}},
+			},
 		},
 		{
 			name: "should preserve input order when multiple candidates match",
 			candidates: []zw.Candidate{
-				{Name: "my-feature", Ref: "/Users/me/src/zw-my-feature-b"},
-				{Name: "my-feature", Ref: "/Users/me/src/zw-my-feature-a"},
+				{Display: "my-feature-b", Target: "/Users/me/src/review-b", Terms: []zw.MatchTerm{{Value: "review", Source: zw.MatchTermSourceDirectory}}},
+				{Display: "my-feature-a", Target: "/Users/me/src/review-a", Terms: []zw.MatchTerm{{Value: "review", Source: zw.MatchTermSourceDirectory}}},
 			},
-			query: "my-feature",
+			query: "review",
 			want: []zw.Candidate{
-				{Name: "my-feature", Ref: "/Users/me/src/zw-my-feature-b"},
-				{Name: "my-feature", Ref: "/Users/me/src/zw-my-feature-a"},
+				{Display: "my-feature-b", Target: "/Users/me/src/review-b", Terms: []zw.MatchTerm{{Value: "review", Source: zw.MatchTermSourceDirectory}}},
+				{Display: "my-feature-a", Target: "/Users/me/src/review-a", Terms: []zw.MatchTerm{{Value: "review", Source: zw.MatchTermSourceDirectory}}},
 			},
 		},
 		{
 			name: "should return nil when no candidate matches",
 			candidates: []zw.Candidate{
-				{Name: "main"},
-				{Name: "release-2026-02"},
+				{Display: "main", Terms: []zw.MatchTerm{{Value: "main", Source: zw.MatchTermSourceBranch}}},
+				{Display: "release-2026-02", Terms: []zw.MatchTerm{{Value: "release-2026-02", Source: zw.MatchTermSourceBranch}}},
 			},
 			query: "my-feature",
 			want:  nil,
@@ -111,25 +161,33 @@ func Test_ExactMatcher_Match(t *testing.T) {
 		},
 		{
 			name:       "should return nil when query is empty",
-			candidates: []zw.Candidate{{Name: "my-feature"}},
+			candidates: []zw.Candidate{{Display: "my-feature", Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}}},
 			query:      "",
 			want:       nil,
 		},
 		{
-			name:       "should return nil when query is a partial name match",
-			candidates: []zw.Candidate{{Name: "my-feature-v2"}},
+			name:       "should return nil when query is a partial term match",
+			candidates: []zw.Candidate{{Display: "my-feature-v2", Terms: []zw.MatchTerm{{Value: "my-feature-v2", Source: zw.MatchTermSourceBranch}}}},
 			query:      "my-feature",
 			want:       nil,
 		},
 		{
-			name:       "should return nil when query is a superset of candidate name",
-			candidates: []zw.Candidate{{Name: "my-feature"}},
+			name:       "should return nil when query is a superset of candidate term",
+			candidates: []zw.Candidate{{Display: "my-feature", Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}}},
 			query:      "my-feature-v2",
 			want:       nil,
 		},
 		{
-			name:       "should match against Name and not Ref",
-			candidates: []zw.Candidate{{Name: "my-feature", Ref: "/Users/me/src/zw-main"}},
+			name: "should return nil when candidate has no terms",
+			candidates: []zw.Candidate{
+				{Display: "my-feature", Target: "/Users/me/src/review"},
+			},
+			query: "my-feature",
+			want:  nil,
+		},
+		{
+			name:       "should match against terms and not target",
+			candidates: []zw.Candidate{{Display: "my-feature", Target: "/Users/me/src/zw-main", Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}}},
 			query:      "zw-main",
 			want:       nil,
 		},
@@ -179,7 +237,7 @@ func Test_ExactMatcher_Match(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := tt.ctxFactory(t)
 
-			got, err := matcher.Match(ctx, []zw.Candidate{{Name: "my-feature"}}, "my-feature")
+			got, err := matcher.Match(ctx, []zw.Candidate{{Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}}}, "my-feature")
 
 			assert.ErrorIs(t, err, tt.wantErr)
 			assert.Nil(t, got)

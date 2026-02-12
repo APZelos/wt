@@ -74,7 +74,7 @@ func NewRootCommand(opts ...RootOption) *cobra.Command {
 			case 0:
 				return fmt.Errorf("no worktree matches query %q", query)
 			case 1:
-				_, err = fmt.Fprintln(cmd.OutOrStdout(), matches[0].Ref)
+				_, err = fmt.Fprintln(cmd.OutOrStdout(), matches[0].Target)
 				return err
 			default:
 				return fmt.Errorf("multiple worktrees match query %q", query)
