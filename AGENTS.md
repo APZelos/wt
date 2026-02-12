@@ -13,6 +13,145 @@ Always run `make build` and `make test` after you applied any changes as well as
 
 - In general interfaces should be declared at the consumer level and not the implementation level
 
+### Constructor pattern
+
+Use constructors to define component behavior and validate required collaborators.
+
+#### Rules
+
+- Constructors must not hide dependency wiring (no implicit defaults for core collaborators)
+- Required collaborators must be passed explicitly through a deps struct
+- Validate required dependencies in constructors and return an error when missing
+- Keep constructors focused on behavior of the component being created
+- Do not mix required dependencies and optional behavior in one struct
+- If optional behavior is needed, use a separate options type (`Options` / `...Options`) or option funcs
+
+#### Naming
+
+- If a package exposes a single constructor, use:
+  - `Deps` for required collaborators
+  - `Options` for optional behavior
+- If a package exposes multiple constructors, prefix names with the constructor context:
+  - `RootCommandDeps`, `RootCommandOptions`
+  - `InitCommandDeps`, `InitCommandOptions`
+- Constructor functions should read naturally:
+  - `New(deps Deps) (*Client, error)`
+  - `NewRootCommand(deps RootCommandDeps) (*cobra.Command, error)`
+
+#### Good examples
+
+```go
+// internal/git
+type Deps struct {
+    Runner Runner
+}
+
+func New(deps Deps) (*Client, error) {
+    if deps.Runner == nil {
+        return nil, errors.New("runner is required")
+    }
+
+    return &Client{runner: deps.Runner}, nil
+}
+```
+
+```go
+// internal/command
+type RootCommandDeps struct {
+    WorktreeLister WorktreeLister
+    Matcher        Matcher
+}
+
+func NewRootCommand(deps RootCommandDeps) (*cobra.Command, error) {
+    if deps.WorktreeLister == nil {
+        return nil, errors.New("worktree lister is required")
+    }
+    if deps.Matcher == nil {
+        return nil, errors.New("matcher is required")
+    }
+
+    // define root command behavior only
+}
+```
+
+#### Bad examples
+
+```go
+// Hidden default dependency in constructor
+func New(deps Deps) (*Client, error) {
+    if deps.Runner == nil {
+        deps.Runner = &ExecRunner{} // hidden wiring
+    }
+    return &Client{runner: deps.Runner}, nil
+}
+```
+
+```go
+// Ambiguous config struct mixing required and optional fields
+type Config struct {
+    Runner  Runner        // required
+    Timeout time.Duration // optional
+    Logger  Logger        // optional
+}
+```
+
+#### Testing expectations
+
+- Add constructor tests for missing required dependencies
+- Command unit tests should validate command behavior, not application composition
+
+### Composition root pattern
+
+Use composition roots (`cmd/...`) to assemble concrete application variants.
+
+#### Rules
+
+- Keep composition (choosing concrete implementations, adding subcommands, env-based wiring) in `cmd/...`
+- Composition roots may use constructors, factory funcs, adapters, or literals; composition is not constructor-only
+- Keep business/domain behavior out of composition roots; put it in internal packages
+- Keep command wiring explicit and local so variants are easy to evolve
+
+#### Good examples
+
+```go
+// cmd/zw (composition root)
+func buildCLI() (*cobra.Command, error) {
+    gitClient, err := git.New(git.Deps{Runner: &git.ExecRunner{}})
+    if err != nil {
+        return nil, err
+    }
+
+    root, err := command.NewRootCommand(command.RootCommandDeps{
+        WorktreeLister: gitClient,
+        Matcher:        match.NewExactMatcher(),
+    })
+    if err != nil {
+        return nil, err
+    }
+
+    root.AddCommand(command.NewInitCommand())
+    root.AddCommand(command.NewVersionCommand())
+    return root, nil
+}
+```
+
+#### Bad examples
+
+```go
+// Composition leakage into command constructor
+func NewRootCommand(deps RootCommandDeps) (*cobra.Command, error) {
+    cmd := &cobra.Command{...}
+    cmd.AddCommand(NewInitCommand())
+    cmd.AddCommand(NewVersionCommand())
+    return cmd, nil
+}
+```
+
+#### Testing expectations
+
+- Add composition-level tests in `cmd/...` to verify wiring (for example subcommands attached)
+- Keep composition tests focused on wiring; avoid re-testing command behavior already covered by unit tests
+
 ### Testing
 
 When you need create, modify or review tests refer to [TESTING](TESTING.md) for guides, best practises and anti-patterns
