@@ -1,13 +1,19 @@
 package git
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/apzelos/zw"
+)
 
 type Client struct {
 	runner Runner
+	logger zw.Logger
 }
 
 type Deps struct {
 	Runner Runner
+	Logger zw.Logger
 }
 
 func New(deps Deps) (*Client, error) {
@@ -15,5 +21,9 @@ func New(deps Deps) (*Client, error) {
 		return nil, errors.New("runner is required")
 	}
 
-	return &Client{runner: deps.Runner}, nil
+	if deps.Logger == nil {
+		return nil, errors.New("logger is required")
+	}
+
+	return &Client{runner: deps.Runner, logger: deps.Logger}, nil
 }

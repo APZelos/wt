@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/apzelos/zw/internal/command"
@@ -10,21 +11,69 @@ import (
 )
 
 func buildCLI() (*cobra.Command, error) {
-	gitClient, err := git.New(git.Deps{Runner: &git.ExecRunner{}})
-	if err != nil {
-		return nil, fmt.Errorf("create git client: %w", err)
-	}
+	rt := NewRuntime()
 
-	rootCommand, err := command.NewRootCommand(command.RootCommandDeps{
-		WorktreeLister: gitClient,
-		Matcher:        match.NewExactMatcher(),
+	rootCommand, err := newRootCommand(func(ctx context.Context, cmd *cobra.Command, queryInput string) (string, error) {
+		runtimeLogger, err := rt.Logger(cmd)
+		if err != nil {
+			return "", err
+		}
+
+		gitClient, err := git.New(git.Deps{Runner: &git.ExecRunner{}, Logger: runtimeLogger})
+		if err != nil {
+			return "", fmt.Errorf("create git client: %w", err)
+		}
+
+		handler, err := command.NewRootHandler(command.RootHandlerDeps{
+			WorktreeLister: gitClient,
+			Matcher:        match.NewExactMatcher(),
+		})
+		if err != nil {
+			return "", fmt.Errorf("create root handler: %w", err)
+		}
+
+		return handler.Handle(ctx, queryInput)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create root command: %w", err)
 	}
 
-	rootCommand.AddCommand(command.NewInitCommand())
-	rootCommand.AddCommand(command.NewVersionCommand())
+	initCommand, err := newInitCommand(func(cmd *cobra.Command, shellInput string) error {
+		runtimeLogger, err := rt.Logger(cmd)
+		if err != nil {
+			return err
+		}
+
+		handler, err := command.NewInitHandler(command.InitHandlerDeps{Logger: runtimeLogger})
+		if err != nil {
+			return fmt.Errorf("create init handler: %w", err)
+		}
+
+		return handler.Handle(cmd.OutOrStdout(), shellInput)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create init command: %w", err)
+	}
+
+	versionCommand, err := newVersionCommand(func(cmd *cobra.Command) error {
+		runtimeLogger, err := rt.Logger(cmd)
+		if err != nil {
+			return err
+		}
+
+		handler, err := command.NewVersionHandler(command.VersionHandlerDeps{Logger: runtimeLogger})
+		if err != nil {
+			return fmt.Errorf("create version handler: %w", err)
+		}
+
+		return handler.Handle(cmd.OutOrStdout())
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create version command: %w", err)
+	}
+
+	rootCommand.AddCommand(initCommand)
+	rootCommand.AddCommand(versionCommand)
 
 	return rootCommand, nil
 }

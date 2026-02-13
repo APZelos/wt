@@ -17,17 +17,26 @@ var (
 )
 
 func (client *Client) ListWorktrees(ctx context.Context) ([]zw.Candidate, error) {
-	stdout, stderr, err := client.runner.Run(ctx, "worktree", "list", "--porcelain")
+	commandArgs := []string{"worktree", "list", "--porcelain"}
+	commandSummary := strings.Join(commandArgs, " ")
+
+	client.logger.Debug("running git command: git %s", commandSummary)
+
+	stdout, stderr, err := client.runner.Run(ctx, commandArgs...)
+
+	stderrOutput := strings.TrimSpace(string(stderr))
+	if stderrOutput != "" {
+		client.logger.Debug("git worktree stderr: %s", stderrOutput)
+	}
+
 	if err != nil {
-		// TODO: map CommandError to more useful errors
+		client.logger.Error("git command failed: git %s: %v", commandSummary, err)
 		return nil, err
 	}
 
-	// TODO: if `--debug` print stderr if not empty
-	_ = stderr
-
 	worktreeList, err := parseWorktreeListPorcelain(stdout)
 	if err != nil {
+		client.logger.Error("parse worktree output: %v", err)
 		return nil, err
 	}
 
@@ -56,6 +65,8 @@ func (client *Client) ListWorktrees(ctx context.Context) ([]zw.Candidate, error)
 
 		candidates = append(candidates, candidate)
 	}
+
+	client.logger.Debug("resolved %d worktree candidates", len(candidates))
 
 	return candidates, nil
 }

@@ -9,6 +9,11 @@ Always run `make format`, `make lint`, `make build` and `make test` after you ap
 
 ## Go
 
+### Command and handler workflow
+
+- For creating or changing CLI commands and handlers, follow [COMMAND](COMMAND.md).
+- Treat `COMMAND.md` as the source of truth for command boundaries and wiring patterns.
+
 ### Best practices
 
 - In general interfaces should be declared at the consumer level and not the implementation level

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/apzelos/zw/internal/git"
+	"github.com/apzelos/zw/internal/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -17,8 +18,16 @@ func Test_New(t *testing.T) {
 		assert.Nil(t, client)
 	})
 
-	t.Run("should create client when runner dependency is provided", func(t *testing.T) {
+	t.Run("should return constructor error when logger dependency is missing", func(t *testing.T) {
 		client, err := git.New(git.Deps{Runner: &MockRunner{}})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "logger is required")
+		assert.Nil(t, client)
+	})
+
+	t.Run("should create client when runner and logger dependencies are provided", func(t *testing.T) {
+		client, err := git.New(git.Deps{Runner: &MockRunner{}, Logger: logger.NewNoop()})
 
 		require.NoError(t, err)
 		assert.NotNil(t, client)

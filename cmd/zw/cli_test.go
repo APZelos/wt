@@ -1,10 +1,8 @@
 package main
 
 import (
-	"bytes"
 	"testing"
 
-	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -37,17 +35,4 @@ func Test_BuildCLI(t *testing.T) {
 		assert.Contains(t, stdout, "zw ")
 		assert.Empty(t, stderr)
 	})
-}
-
-func executeCommand(cmd *cobra.Command, args ...string) (stdout string, stderr string, err error) {
-	stdoutBuffer := bytes.Buffer{}
-	stderrBuffer := bytes.Buffer{}
-
-	cmd.SetOut(&stdoutBuffer)
-	cmd.SetErr(&stderrBuffer)
-	cmd.SetArgs(args)
-
-	err = cmd.Execute()
-
-	return stdoutBuffer.String(), stderrBuffer.String(), err
 }

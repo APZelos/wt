@@ -5,6 +5,7 @@ import (
 
 	"github.com/apzelos/zw"
 	"github.com/apzelos/zw/internal/git"
+	"github.com/apzelos/zw/internal/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -145,7 +146,7 @@ branch refs/heads/main
 			runner := new(MockRunner)
 			runner.On("Run", mock.Anything, mock.Anything).Return(tt.stdout, "", nil)
 
-			gitClient, err := git.New(git.Deps{Runner: runner})
+			gitClient, err := git.New(git.Deps{Runner: runner, Logger: logger.NewNoop()})
 			require.NoError(t, err)
 
 			got, err := gitClient.ListWorktrees(t.Context())

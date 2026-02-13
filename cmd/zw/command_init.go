@@ -1,15 +1,21 @@
-package command
+package main
 
 import (
+	"errors"
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/apzelos/zw/internal/shell"
 	"github.com/spf13/cobra"
 )
 
-func NewInitCommand() *cobra.Command {
+type initCommandHandler func(cmd *cobra.Command, shellInput string) error
+
+func newInitCommand(handle initCommandHandler) (*cobra.Command, error) {
+	if handle == nil {
+		return nil, errors.New("init handler is required")
+	}
+
 	return &cobra.Command{
 		Use:   "init <shell>",
 		Short: "Print shell integration script",
@@ -26,24 +32,13 @@ Navigation mode contract:
 		Example: strings.TrimSpace(`eval "$(zw init zsh)"
 zw <query>
 cd "$(zw <query>)"`),
-		Args:         validateInitArgs,
-		SilenceUsage: true,
+		Args:          validateInitArgs,
+		SilenceErrors: true,
+		SilenceUsage:  true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			targetShell := normalizeInitShellInput(args[0])
-
-			script, err := shell.RenderInitScript(targetShell)
-			if err != nil {
-				return err
-			}
-
-			_, err = io.WriteString(cmd.OutOrStdout(), script)
-			return err
+			return handle(cmd, args[0])
 		},
-	}
-}
-
-func normalizeInitShellInput(input string) shell.Shell {
-	return shell.Shell(strings.ToLower(strings.TrimSpace(input)))
+	}, nil
 }
 
 func validateInitArgs(_ *cobra.Command, args []string) error {
