@@ -13,12 +13,17 @@ type Runtime struct {
 	layers []config.LayerConfig
 }
 
+const debugFlagName = "debug"
+
 func NewRuntime() *Runtime {
 	return &Runtime{layers: []config.LayerConfig{config.DefaultLayerConfig()}}
 }
 
-func (rt *Runtime) Config(_ *cobra.Command) config.RuntimeConfig {
-	return config.MergeLayerConfigs(rt.layers...)
+func (rt *Runtime) Config(cmd *cobra.Command) config.RuntimeConfig {
+	resolvedLayers := append([]config.LayerConfig(nil), rt.layers...)
+	resolvedLayers = append(resolvedLayers, flagLayerConfig(cmd))
+
+	return config.MergeLayerConfigs(resolvedLayers...)
 }
 
 func (rt *Runtime) Logger(cmd *cobra.Command) (zw.Logger, error) {
@@ -47,4 +52,28 @@ func buildRuntimeLogger(runtimeConfig config.RuntimeConfig) (zw.Logger, error) {
 	}
 
 	return fileLogger, nil
+}
+
+func flagLayerConfig(cmd *cobra.Command) config.LayerConfig {
+	if cmd == nil {
+		return config.LayerConfig{}
+	}
+
+	flags := cmd.Flags()
+	if !flags.Changed(debugFlagName) {
+		return config.LayerConfig{}
+	}
+
+	debugEnabled, err := flags.GetBool(debugFlagName)
+	if err != nil {
+		return config.LayerConfig{}
+	}
+
+	return config.LayerConfig{
+		Debug: config.DebugLayerConfig{Enabled: boolPointer(debugEnabled)},
+	}
+}
+
+func boolPointer(value bool) *bool {
+	return &value
 }

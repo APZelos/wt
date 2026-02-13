@@ -38,6 +38,8 @@ func buildCLI() (*cobra.Command, error) {
 		return nil, fmt.Errorf("create root command: %w", err)
 	}
 
+	rootCommand.PersistentFlags().Bool(debugFlagName, false, "Enable debug logging")
+
 	initCommand, err := newInitCommand(func(cmd *cobra.Command, shellInput string) error {
 		runtimeLogger, err := rt.Logger(cmd)
 		if err != nil {
