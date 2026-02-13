@@ -9,11 +9,11 @@ type DebugConfig struct {
 }
 
 type LayerConfig struct {
-	Debug DebugLayerConfig
+	Debug DebugLayerConfig `toml:"debug"`
 }
 
 type DebugLayerConfig struct {
-	Enabled *bool
+	Enabled *bool `toml:"enabled"`
 }
 
 func DefaultLayerConfig() LayerConfig {

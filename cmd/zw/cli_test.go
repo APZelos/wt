@@ -84,4 +84,44 @@ func Test_BuildCLI(t *testing.T) {
 		_, err = os.Stat(debugLogPath)
 		assert.ErrorIs(t, err, os.ErrNotExist)
 	})
+
+	t.Run("should enable debug logging from local config when no debug flag is set", func(t *testing.T) {
+		stateHome := t.TempDir()
+		t.Setenv("XDG_STATE_HOME", stateHome)
+
+		repositoryRoot := createRepository(t, false)
+		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n")
+		setWorkingDirectory(t, repositoryRoot)
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "version")
+
+		require.NoError(t, err)
+		assert.Contains(t, stdout, "zw ")
+		assert.Empty(t, stderr)
+
+		debugLogPath := filepath.Join(stateHome, "zw", "debug.log")
+		debugLogContent, err := os.ReadFile(debugLogPath)
+		require.NoError(t, err)
+		assert.Contains(t, string(debugLogContent), "printing version")
+	})
+
+	t.Run("should fail command execution when local config file is malformed", func(t *testing.T) {
+		repositoryRoot := createRepository(t, false)
+		localConfigPath := filepath.Join(repositoryRoot, localConfigFileName)
+		require.NoError(t, os.WriteFile(localConfigPath, []byte("[debug]\nenabled = \"yes\"\n"), 0o644))
+		setWorkingDirectory(t, repositoryRoot)
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "version")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, localConfigPath)
+		assert.Empty(t, stdout)
+		assert.Empty(t, stderr)
+	})
 }
