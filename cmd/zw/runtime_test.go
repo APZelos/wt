@@ -13,6 +13,8 @@ import (
 )
 
 func Test_Runtime_Logger(t *testing.T) {
+	setIsolatedGlobalConfigHome(t)
+
 	t.Run("should return noop logger when debug is disabled", func(t *testing.T) {
 		setWorkingDirectory(t, t.TempDir())
 
@@ -71,6 +73,8 @@ func Test_Runtime_Logger(t *testing.T) {
 }
 
 func Test_Runtime_Config(t *testing.T) {
+	setIsolatedGlobalConfigHome(t)
+
 	t.Run("should apply last layer value when debug flag is not provided", func(t *testing.T) {
 		setWorkingDirectory(t, t.TempDir())
 
@@ -141,6 +145,81 @@ func Test_Runtime_Config(t *testing.T) {
 		assert.True(t, runtimeConfig.Debug.Enabled)
 	})
 
+	t.Run("should load debug setting from global config file when local source is unavailable", func(t *testing.T) {
+		outsideRepositoryDirectory := t.TempDir()
+		setWorkingDirectory(t, outsideRepositoryDirectory)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		writeGlobalConfig(t, globalConfigHome, "[debug]\nenabled = true\n")
+
+		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.True(t, runtimeConfig.Debug.Enabled)
+	})
+
+	t.Run("should allow local config value to override global config value", func(t *testing.T) {
+		repositoryRoot := createRepository(t, false)
+		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = false\n")
+		setWorkingDirectory(t, repositoryRoot)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		writeGlobalConfig(t, globalConfigHome, "[debug]\nenabled = true\n")
+
+		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.False(t, runtimeConfig.Debug.Enabled)
+	})
+
+	t.Run("should allow flag value to override global and local config values", func(t *testing.T) {
+		repositoryRoot := createRepository(t, false)
+		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n")
+		setWorkingDirectory(t, repositoryRoot)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		writeGlobalConfig(t, globalConfigHome, "[debug]\nenabled = true\n")
+
+		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t, "--debug=false"))
+
+		require.NoError(t, err)
+		assert.False(t, runtimeConfig.Debug.Enabled)
+	})
+
+	t.Run("should load global config from HOME when XDG config home is not set", func(t *testing.T) {
+		outsideRepositoryDirectory := t.TempDir()
+		setWorkingDirectory(t, outsideRepositoryDirectory)
+
+		t.Setenv(xdgConfigHomeEnvironmentName, "")
+		homeDirectory := t.TempDir()
+		t.Setenv(homeEnvironmentName, homeDirectory)
+
+		homeGlobalConfigPath := filepath.Join(homeDirectory, homeConfigDirectoryName, globalConfigDirectoryName, globalConfigFileName)
+		require.NoError(t, os.MkdirAll(filepath.Dir(homeGlobalConfigPath), 0o755))
+		require.NoError(t, os.WriteFile(homeGlobalConfigPath, []byte("[debug]\nenabled = true\n"), 0o644))
+
+		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.True(t, runtimeConfig.Debug.Enabled)
+	})
+
+	t.Run("should skip global config source when both config home and home are unset", func(t *testing.T) {
+		outsideRepositoryDirectory := t.TempDir()
+		setWorkingDirectory(t, outsideRepositoryDirectory)
+
+		t.Setenv(xdgConfigHomeEnvironmentName, "")
+		t.Setenv(homeEnvironmentName, "")
+
+		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.False(t, runtimeConfig.Debug.Enabled)
+	})
+
 	t.Run("should allow flag value to override local config file", func(t *testing.T) {
 		repositoryRoot := createRepository(t, false)
 		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n")
@@ -162,6 +241,20 @@ func Test_Runtime_Config(t *testing.T) {
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, localConfigPath)
+	})
+
+	t.Run("should return error with path when global config file is malformed", func(t *testing.T) {
+		outsideRepositoryDirectory := t.TempDir()
+		setWorkingDirectory(t, outsideRepositoryDirectory)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		globalConfigPath := writeGlobalConfig(t, globalConfigHome, "[debug]\nenabled = \"yes\"\n")
+
+		_, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, globalConfigPath)
 	})
 
 	t.Run("should skip local config source when command runs outside repository", func(t *testing.T) {
@@ -228,6 +321,22 @@ func writeLocalConfig(t *testing.T, repositoryRoot string, content string) {
 
 	path := filepath.Join(repositoryRoot, localConfigFileName)
 	require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+}
+
+func writeGlobalConfig(t *testing.T, configHome string, content string) string {
+	t.Helper()
+
+	path := filepath.Join(configHome, globalConfigDirectoryName, globalConfigFileName)
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+
+	return path
+}
+
+func setIsolatedGlobalConfigHome(t *testing.T) {
+	t.Helper()
+
+	t.Setenv(xdgConfigHomeEnvironmentName, t.TempDir())
 }
 
 func setWorkingDirectory(t *testing.T, directory string) {

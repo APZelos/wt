@@ -10,6 +10,8 @@ import (
 )
 
 func Test_BuildCLI(t *testing.T) {
+	setIsolatedGlobalConfigHome(t)
+
 	t.Run("should register debug persistent flag on root command", func(t *testing.T) {
 		cmd, err := buildCLI()
 
@@ -37,6 +39,8 @@ func Test_BuildCLI(t *testing.T) {
 	})
 
 	t.Run("should execute version subcommand when cli is built", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
 		cmd, err := buildCLI()
 
 		require.NoError(t, err)
@@ -49,6 +53,8 @@ func Test_BuildCLI(t *testing.T) {
 	})
 
 	t.Run("should enable debug logging when --debug is provided", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
 		stateHome := t.TempDir()
 		t.Setenv("XDG_STATE_HOME", stateHome)
 
@@ -68,6 +74,8 @@ func Test_BuildCLI(t *testing.T) {
 	})
 
 	t.Run("should keep debug logging disabled when --debug=false is provided", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
 		stateHome := t.TempDir()
 		t.Setenv("XDG_STATE_HOME", stateHome)
 
@@ -106,6 +114,101 @@ func Test_BuildCLI(t *testing.T) {
 		debugLogContent, err := os.ReadFile(debugLogPath)
 		require.NoError(t, err)
 		assert.Contains(t, string(debugLogContent), "printing version")
+	})
+
+	t.Run("should enable debug logging from global config when no debug flag is set", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		stateHome := t.TempDir()
+		t.Setenv("XDG_STATE_HOME", stateHome)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		writeGlobalConfig(t, globalConfigHome, "[debug]\nenabled = true\n")
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "version")
+
+		require.NoError(t, err)
+		assert.Contains(t, stdout, "zw ")
+		assert.Empty(t, stderr)
+
+		debugLogPath := filepath.Join(stateHome, "zw", "debug.log")
+		debugLogContent, err := os.ReadFile(debugLogPath)
+		require.NoError(t, err)
+		assert.Contains(t, string(debugLogContent), "printing version")
+	})
+
+	t.Run("should allow local config value to override global config value", func(t *testing.T) {
+		stateHome := t.TempDir()
+		t.Setenv("XDG_STATE_HOME", stateHome)
+
+		repositoryRoot := createRepository(t, false)
+		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = false\n")
+		setWorkingDirectory(t, repositoryRoot)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		writeGlobalConfig(t, globalConfigHome, "[debug]\nenabled = true\n")
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "version")
+
+		require.NoError(t, err)
+		assert.Contains(t, stdout, "zw ")
+		assert.Empty(t, stderr)
+
+		debugLogPath := filepath.Join(stateHome, "zw", "debug.log")
+		_, err = os.Stat(debugLogPath)
+		assert.ErrorIs(t, err, os.ErrNotExist)
+	})
+
+	t.Run("should allow debug flag value to override global and local config values", func(t *testing.T) {
+		stateHome := t.TempDir()
+		t.Setenv("XDG_STATE_HOME", stateHome)
+
+		repositoryRoot := createRepository(t, false)
+		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n")
+		setWorkingDirectory(t, repositoryRoot)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		writeGlobalConfig(t, globalConfigHome, "[debug]\nenabled = true\n")
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "--debug=false", "version")
+
+		require.NoError(t, err)
+		assert.Contains(t, stdout, "zw ")
+		assert.Empty(t, stderr)
+
+		debugLogPath := filepath.Join(stateHome, "zw", "debug.log")
+		_, err = os.Stat(debugLogPath)
+		assert.ErrorIs(t, err, os.ErrNotExist)
+	})
+
+	t.Run("should fail command execution when global config file is malformed", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		globalConfigPath := writeGlobalConfig(t, globalConfigHome, "[debug]\nenabled = \"yes\"\n")
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "version")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, globalConfigPath)
+		assert.Empty(t, stdout)
+		assert.Empty(t, stderr)
 	})
 
 	t.Run("should fail command execution when local config file is malformed", func(t *testing.T) {

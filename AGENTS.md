@@ -166,6 +166,10 @@ When you need create, modify or review tests refer to [TESTING](TESTING.md) for 
 
 When you need create, modify or review error handling refer to [ERROR](ERROR.md) for patterns and conventions.
 
+### Variable declarations
+
+When you need create, modify or review variable and constant declarations refer to [VARIABLE](VARIABLE.md) for patterns and conventions.
+
 ## btca
 
 When you need up-to-date information about technologies used in this project, use btca to query source repositories directly.

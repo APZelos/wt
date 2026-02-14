@@ -16,11 +16,20 @@ type Runtime struct {
 	layers []config.LayerConfig
 }
 
-const debugFlagName = "debug"
+const (
+	debugFlagName = "debug"
 
-const localConfigFileName = ".zw.toml"
+	localConfigFileName = ".zw.toml"
 
-const gitMetadataName = ".git"
+	globalConfigDirectoryName = "zw"
+	globalConfigFileName      = "config.toml"
+
+	xdgConfigHomeEnvironmentName = "XDG_CONFIG_HOME"
+	homeEnvironmentName          = "HOME"
+	homeConfigDirectoryName      = ".config"
+
+	gitMetadataName = ".git"
+)
 
 var errRepositoryRootNotFound = errors.New("repository root not found")
 
@@ -29,17 +38,20 @@ func NewRuntime() *Runtime {
 }
 
 func (rt *Runtime) Config(cmd *cobra.Command) (config.RuntimeConfig, error) {
-	resolvedLayers := append([]config.LayerConfig(nil), rt.layers...)
+	globalLayer, err := globalLayerConfig()
+	if err != nil {
+		return config.RuntimeConfig{}, fmt.Errorf("resolve global config: %w", err)
+	}
 
 	localLayer, err := localLayerConfig()
 	if err != nil {
 		return config.RuntimeConfig{}, fmt.Errorf("resolve local config: %w", err)
 	}
 
-	resolvedLayers = append(resolvedLayers, localLayer)
-	resolvedLayers = append(resolvedLayers, flagLayerConfig(cmd))
+	layers := append([]config.LayerConfig(nil), rt.layers...)
+	layers = append(layers, globalLayer, localLayer, flagLayerConfig(cmd))
 
-	return config.MergeLayerConfigs(resolvedLayers...), nil
+	return config.MergeLayerConfigs(layers...), nil
 }
 
 func (rt *Runtime) Logger(cmd *cobra.Command) (zw.Logger, error) {
@@ -74,24 +86,27 @@ func buildRuntimeLogger(runtimeConfig config.RuntimeConfig) (zw.Logger, error) {
 	return fileLogger, nil
 }
 
-func flagLayerConfig(cmd *cobra.Command) config.LayerConfig {
-	if cmd == nil {
-		return config.LayerConfig{}
+func globalLayerConfig() (config.LayerConfig, error) {
+	globalConfigPath, ok := resolveGlobalConfigPath()
+	if !ok {
+		return config.LayerConfig{}, nil
 	}
 
-	flags := cmd.Flags()
-	if !flags.Changed(debugFlagName) {
-		return config.LayerConfig{}
+	return readOptionalLayerConfig(globalConfigPath)
+}
+
+func resolveGlobalConfigPath() (string, bool) {
+	xdgConfigHome := os.Getenv(xdgConfigHomeEnvironmentName)
+	if xdgConfigHome != "" {
+		return filepath.Join(xdgConfigHome, globalConfigDirectoryName, globalConfigFileName), true
 	}
 
-	debugEnabled, err := flags.GetBool(debugFlagName)
-	if err != nil {
-		return config.LayerConfig{}
+	homeDirectory := os.Getenv(homeEnvironmentName)
+	if homeDirectory == "" {
+		return "", false
 	}
 
-	return config.LayerConfig{
-		Debug: config.DebugLayerConfig{Enabled: boolPointer(debugEnabled)},
-	}
+	return filepath.Join(homeDirectory, homeConfigDirectoryName, globalConfigDirectoryName, globalConfigFileName), true
 }
 
 func localLayerConfig() (config.LayerConfig, error) {
@@ -141,15 +156,35 @@ func readOptionalLayerConfig(path string) (config.LayerConfig, error) {
 		return config.LayerConfig{}, nil
 	}
 	if err != nil {
-		return config.LayerConfig{}, fmt.Errorf("read local config file %q: %w", path, err)
+		return config.LayerConfig{}, fmt.Errorf("read config file %q: %w", path, err)
 	}
 
 	layerConfig, err := config.ParseLayerConfigTOML(fileContent)
 	if err != nil {
-		return config.LayerConfig{}, fmt.Errorf("decode local config file %q: %w", path, err)
+		return config.LayerConfig{}, fmt.Errorf("decode config file %q: %w", path, err)
 	}
 
 	return layerConfig, nil
+}
+
+func flagLayerConfig(cmd *cobra.Command) config.LayerConfig {
+	if cmd == nil {
+		return config.LayerConfig{}
+	}
+
+	flags := cmd.Flags()
+	if !flags.Changed(debugFlagName) {
+		return config.LayerConfig{}
+	}
+
+	debugEnabled, err := flags.GetBool(debugFlagName)
+	if err != nil {
+		return config.LayerConfig{}
+	}
+
+	return config.LayerConfig{
+		Debug: config.DebugLayerConfig{Enabled: boolPointer(debugEnabled)},
+	}
 }
 
 func boolPointer(value bool) *bool {
