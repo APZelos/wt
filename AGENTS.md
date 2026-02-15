@@ -19,6 +19,13 @@ Always run `make format`, `make lint`, `make build` and `make test` after you ap
 - In general interfaces should be declared at the consumer level and not the implementation level
 - Do not use single letters for variable names. Use the smallest word that conveys the variable purpose.
 
+### Input normalization
+
+- Normalize external inputs as close to outer boundaries as possible (CLI args, flags, env vars, config parsing).
+- Internal functionality should assume consumers provide normalized input.
+- Internal functionality must still validate required invariants and return explicit errors.
+- Avoid re-normalizing the same input across internal layers; keep normalization rules centralized at boundaries.
+
 ### Function declaration order
 
 Keep function order readable from top to bottom.
