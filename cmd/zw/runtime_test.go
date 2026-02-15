@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -132,7 +133,7 @@ func Test_Runtime_Config(t *testing.T) {
 	})
 
 	t.Run("should load debug setting from local config file in repository root", func(t *testing.T) {
-		repositoryRoot := createRepository(t, false)
+		repositoryRoot := createRepository(t)
 		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n")
 
 		nestedDirectory := filepath.Join(repositoryRoot, "nested", "deeper")
@@ -160,7 +161,7 @@ func Test_Runtime_Config(t *testing.T) {
 	})
 
 	t.Run("should allow local config value to override global config value", func(t *testing.T) {
-		repositoryRoot := createRepository(t, false)
+		repositoryRoot := createRepository(t)
 		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = false\n")
 		setWorkingDirectory(t, repositoryRoot)
 
@@ -175,7 +176,7 @@ func Test_Runtime_Config(t *testing.T) {
 	})
 
 	t.Run("should allow flag value to override global and local config values", func(t *testing.T) {
-		repositoryRoot := createRepository(t, false)
+		repositoryRoot := createRepository(t)
 		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n")
 		setWorkingDirectory(t, repositoryRoot)
 
@@ -221,7 +222,7 @@ func Test_Runtime_Config(t *testing.T) {
 	})
 
 	t.Run("should allow flag value to override local config file", func(t *testing.T) {
-		repositoryRoot := createRepository(t, false)
+		repositoryRoot := createRepository(t)
 		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n")
 		setWorkingDirectory(t, repositoryRoot)
 
@@ -232,7 +233,7 @@ func Test_Runtime_Config(t *testing.T) {
 	})
 
 	t.Run("should return error with path when local config file is malformed", func(t *testing.T) {
-		repositoryRoot := createRepository(t, false)
+		repositoryRoot := createRepository(t)
 		localConfigPath := filepath.Join(repositoryRoot, localConfigFileName)
 		require.NoError(t, os.WriteFile(localConfigPath, []byte("[debug]\nenabled = \"yes\"\n"), 0o644))
 		setWorkingDirectory(t, repositoryRoot)
@@ -267,13 +268,36 @@ func Test_Runtime_Config(t *testing.T) {
 		assert.False(t, runtimeConfig.Debug.Enabled)
 	})
 
-	t.Run("should discover repository root when .git marker is a file", func(t *testing.T) {
-		repositoryRoot := createRepository(t, true)
-		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n")
+	t.Run("should discover worktree root when linked worktree .git marker is a file", func(t *testing.T) {
+		_, linkedWorktreeDirectory := createLinkedWorktreeLayout(t)
+		writeLocalConfig(t, linkedWorktreeDirectory, "[debug]\nenabled = true\n")
 
-		nestedDirectory := filepath.Join(repositoryRoot, "nested")
+		nestedDirectory := filepath.Join(linkedWorktreeDirectory, "nested")
 		require.NoError(t, os.MkdirAll(nestedDirectory, 0o755))
 		setWorkingDirectory(t, nestedDirectory)
+
+		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.True(t, runtimeConfig.Debug.Enabled)
+	})
+
+	t.Run("should load local config from primary worktree when linked worktree config is unavailable", func(t *testing.T) {
+		primaryWorktreeDirectory, linkedWorktreeDirectory := createLinkedWorktreeLayout(t)
+		writeLocalConfig(t, primaryWorktreeDirectory, "[debug]\nenabled = true\n")
+		setWorkingDirectory(t, linkedWorktreeDirectory)
+
+		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.True(t, runtimeConfig.Debug.Enabled)
+	})
+
+	t.Run("should prioritize linked worktree local config over primary worktree local config", func(t *testing.T) {
+		primaryWorktreeDirectory, linkedWorktreeDirectory := createLinkedWorktreeLayout(t)
+		writeLocalConfig(t, primaryWorktreeDirectory, "[debug]\nenabled = false\n")
+		writeLocalConfig(t, linkedWorktreeDirectory, "[debug]\nenabled = true\n")
+		setWorkingDirectory(t, linkedWorktreeDirectory)
 
 		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
 
@@ -300,20 +324,46 @@ func newTestRuntime(layers ...config.LayerConfig) *Runtime {
 	return &Runtime{layers: resolvedLayers}
 }
 
-func createRepository(t *testing.T, gitMarkerAsFile bool) string {
+func createRepository(t *testing.T) string {
 	t.Helper()
 
-	repositoryRoot := t.TempDir()
-	gitMarkerPath := filepath.Join(repositoryRoot, gitMetadataName)
-
-	if gitMarkerAsFile {
-		require.NoError(t, os.WriteFile(gitMarkerPath, []byte("gitdir: /tmp/non-existent\n"), 0o644))
-		return repositoryRoot
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git executable is required for repository tests")
 	}
 
-	require.NoError(t, os.Mkdir(gitMarkerPath, 0o755))
+	repositoryRoot := t.TempDir()
+	runGitCommand(t, repositoryRoot, "init")
 
 	return repositoryRoot
+}
+
+func createLinkedWorktreeLayout(t *testing.T) (string, string) {
+	t.Helper()
+
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git executable is required for linked worktree tests")
+	}
+
+	workspaceDirectory := filepath.Join(t.TempDir(), "console")
+	primaryWorktreeDirectory := filepath.Join(workspaceDirectory, "main")
+	linkedWorktreeDirectory := filepath.Join(workspaceDirectory, "review")
+
+	require.NoError(t, os.MkdirAll(workspaceDirectory, 0o755))
+	runGitCommand(t, workspaceDirectory, "init", "main")
+	runGitCommand(t, primaryWorktreeDirectory, "-c", "user.name=Runtime Test", "-c", "user.email=runtime-test@example.com", "commit", "--allow-empty", "-m", "init")
+	runGitCommand(t, primaryWorktreeDirectory, "worktree", "add", linkedWorktreeDirectory)
+
+	return primaryWorktreeDirectory, linkedWorktreeDirectory
+}
+
+func runGitCommand(t *testing.T, directory string, arguments ...string) {
+	t.Helper()
+
+	command := exec.Command("git", arguments...)
+	command.Dir = directory
+
+	output, err := command.CombinedOutput()
+	require.NoErrorf(t, err, "git command failed in %q with args %v: %s", directory, arguments, string(output))
 }
 
 func writeLocalConfig(t *testing.T, repositoryRoot string, content string) {

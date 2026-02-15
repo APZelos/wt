@@ -19,6 +19,16 @@ Always run `make format`, `make lint`, `make build` and `make test` after you ap
 - In general interfaces should be declared at the consumer level and not the implementation level
 - Do not use single letters for variable names. Use the smallest word that conveys the variable purpose.
 
+### Function declaration order
+
+Keep function order readable from top to bottom.
+
+- Public functions first, private functions after public ones.
+- Public functions should be ordered by usage/dependency (a public function used by another should appear first when practical).
+- Private functions should be ordered to follow the flow of the public functions that call them.
+- Keep business/logic private functions above small utility/helper private functions.
+- Keep tiny helpers (for example conversions, simple predicates) near the bottom of the file.
+
 ### Constructor pattern
 
 Use constructors to define component behavior and validate required collaborators.

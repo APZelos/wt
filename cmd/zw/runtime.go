@@ -8,6 +8,7 @@ import (
 
 	"github.com/apzelos/zw"
 	"github.com/apzelos/zw/internal/config"
+	"github.com/apzelos/zw/internal/git"
 	"github.com/apzelos/zw/internal/logger"
 	"github.com/spf13/cobra"
 )
@@ -27,11 +28,7 @@ const (
 	xdgConfigHomeEnvironmentName = "XDG_CONFIG_HOME"
 	homeEnvironmentName          = "HOME"
 	homeConfigDirectoryName      = ".config"
-
-	gitMetadataName = ".git"
 )
-
-var errRepositoryRootNotFound = errors.New("repository root not found")
 
 func NewRuntime() *Runtime {
 	return &Runtime{layers: []config.LayerConfig{config.DefaultLayerConfig()}}
@@ -115,39 +112,37 @@ func localLayerConfig() (config.LayerConfig, error) {
 		return config.LayerConfig{}, fmt.Errorf("resolve working directory: %w", err)
 	}
 
-	repositoryRoot, err := findRepositoryRoot(workingDirectory)
-	if errors.Is(err, errRepositoryRootNotFound) {
+	rootResolverRunner := &git.ExecRunner{Env: append(os.Environ(), "LC_ALL=C")}
+	rootResolver, err := git.NewRootResolver(git.RootResolverDeps{Runner: rootResolverRunner})
+	if err != nil {
+		return config.LayerConfig{}, fmt.Errorf("create git root resolver: %w", err)
+	}
+
+	worktreeRoot, err := rootResolver.FindWorktreeRoot(workingDirectory)
+	if errors.Is(err, git.ErrWorktreeRootNotFound) {
 		return config.LayerConfig{}, nil
 	}
 	if err != nil {
 		return config.LayerConfig{}, err
 	}
 
-	localConfigPath := filepath.Join(repositoryRoot, localConfigFileName)
-
-	return readOptionalLayerConfig(localConfigPath)
-}
-
-func findRepositoryRoot(startDirectory string) (string, error) {
-	currentDirectory := filepath.Clean(startDirectory)
-
-	for {
-		gitMetadataPath := filepath.Join(currentDirectory, gitMetadataName)
-		_, err := os.Stat(gitMetadataPath)
-		if err == nil {
-			return currentDirectory, nil
-		}
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return "", fmt.Errorf("inspect repository marker %q: %w", gitMetadataPath, err)
-		}
-
-		parentDirectory := filepath.Dir(currentDirectory)
-		if parentDirectory == currentDirectory {
-			return "", errRepositoryRootNotFound
-		}
-
-		currentDirectory = parentDirectory
+	localConfigPath := filepath.Join(worktreeRoot, localConfigFileName)
+	localConfigExists, err := pathExists(localConfigPath)
+	if err != nil {
+		return config.LayerConfig{}, fmt.Errorf("inspect local config file %q: %w", localConfigPath, err)
 	}
+	if localConfigExists {
+		return readOptionalLayerConfig(localConfigPath)
+	}
+
+	primaryWorktreeRoot, ok := rootResolver.FindPrimaryWorktreeRoot(worktreeRoot)
+	if !ok || primaryWorktreeRoot == worktreeRoot {
+		return config.LayerConfig{}, nil
+	}
+
+	sharedLocalConfigPath := filepath.Join(primaryWorktreeRoot, localConfigFileName)
+
+	return readOptionalLayerConfig(sharedLocalConfigPath)
 }
 
 func readOptionalLayerConfig(path string) (config.LayerConfig, error) {
@@ -185,6 +180,18 @@ func flagLayerConfig(cmd *cobra.Command) config.LayerConfig {
 	return config.LayerConfig{
 		Debug: config.DebugLayerConfig{Enabled: boolPointer(debugEnabled)},
 	}
+}
+
+func pathExists(path string) (bool, error) {
+	_, err := os.Stat(path)
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+
+	return false, err
 }
 
 func boolPointer(value bool) *bool {

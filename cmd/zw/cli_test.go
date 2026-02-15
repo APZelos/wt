@@ -97,7 +97,7 @@ func Test_BuildCLI(t *testing.T) {
 		stateHome := t.TempDir()
 		t.Setenv("XDG_STATE_HOME", stateHome)
 
-		repositoryRoot := createRepository(t, false)
+		repositoryRoot := createRepository(t)
 		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n")
 		setWorkingDirectory(t, repositoryRoot)
 
@@ -145,7 +145,7 @@ func Test_BuildCLI(t *testing.T) {
 		stateHome := t.TempDir()
 		t.Setenv("XDG_STATE_HOME", stateHome)
 
-		repositoryRoot := createRepository(t, false)
+		repositoryRoot := createRepository(t)
 		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = false\n")
 		setWorkingDirectory(t, repositoryRoot)
 
@@ -171,7 +171,7 @@ func Test_BuildCLI(t *testing.T) {
 		stateHome := t.TempDir()
 		t.Setenv("XDG_STATE_HOME", stateHome)
 
-		repositoryRoot := createRepository(t, false)
+		repositoryRoot := createRepository(t)
 		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n")
 		setWorkingDirectory(t, repositoryRoot)
 
@@ -212,7 +212,7 @@ func Test_BuildCLI(t *testing.T) {
 	})
 
 	t.Run("should fail command execution when local config file is malformed", func(t *testing.T) {
-		repositoryRoot := createRepository(t, false)
+		repositoryRoot := createRepository(t)
 		localConfigPath := filepath.Join(repositoryRoot, localConfigFileName)
 		require.NoError(t, os.WriteFile(localConfigPath, []byte("[debug]\nenabled = \"yes\"\n"), 0o644))
 		setWorkingDirectory(t, repositoryRoot)
