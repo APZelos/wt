@@ -151,15 +151,6 @@ func Test_RootHandler(t *testing.T) {
 	})
 }
 
-func mustNewRootHandler(t *testing.T, deps command.RootHandlerDeps) *command.RootHandler {
-	t.Helper()
-
-	handler, err := command.NewRootHandler(deps)
-	require.NoError(t, err)
-
-	return handler
-}
-
 type stubWorktreeLister struct {
 	candidates []zw.Candidate
 	err        error
@@ -184,4 +175,13 @@ func (stub *stubMatcher) Match(_ context.Context, _ []zw.Candidate, _ string) ([
 	}
 
 	return stub.matches, nil
+}
+
+func mustNewRootHandler(t *testing.T, deps command.RootHandlerDeps) *command.RootHandler {
+	t.Helper()
+
+	handler, err := command.NewRootHandler(deps)
+	require.NoError(t, err)
+
+	return handler
 }
