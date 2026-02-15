@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -16,8 +17,18 @@ func newRootCommand(handle rootCommandHandler) (*cobra.Command, error) {
 	}
 
 	rootCommand := &cobra.Command{
-		Use:           "zw [query]",
-		Short:         "This is zw",
+		Use:   "zw [query]",
+		Short: "This is zw",
+		Long: strings.TrimSpace(`Resolve a worktree target by query.
+
+When the query matches a subcommand name, use -- to force query mode.
+
+Examples:
+  zw -- version
+  zw -- config`),
+		Example: strings.TrimSpace(`zw my-feature
+zw -- version
+zw -- config`),
 		Args:          cobra.MaximumNArgs(1),
 		SilenceErrors: true,
 		SilenceUsage:  true,

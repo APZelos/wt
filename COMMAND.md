@@ -21,8 +21,8 @@ immediately.
 1. `cmd/zw` owns Cobra command definitions and CLI composition.
 2. `internal/command` owns business behavior only (no Cobra command creation).
 3. Handlers follow constructor pattern:
-   - `New<Name>Handler(deps <Name>HandlerDeps) (*<Name>Handler, error)`
-   - validate required deps in constructor
+    - `New<Name>Handler(deps <Name>HandlerDeps) (*<Name>Handler, error)`
+    - validate required deps in constructor
 4. Handlers expose one execution entry point (`Handle`).
 5. Runtime config/logger policy is centralized in `Runtime` and reused.
 6. If debug logger initialization fails, command execution must fail.
@@ -219,20 +219,20 @@ Rules:
 For every command:
 
 1. Handler unit tests (`internal/command/*_handler_test.go`)
-   - constructor missing deps
-   - happy path
-   - unhappy paths
+    - constructor missing deps
+    - happy path
+    - unhappy paths
 2. Adapter tests (`cmd/zw/command_*_test.go`)
-   - constructor nil handler
-   - arg validation mapping
-   - output mapping
-   - error propagation
+    - constructor nil handler
+    - arg validation mapping
+    - output mapping
+    - error propagation
 3. CLI composition tests (`cmd/zw/cli_test.go`)
-   - command is attached to root
-   - representative command execution works
+    - command is attached to root
+    - representative command execution works
 4. Runtime unit tests (`cmd/zw/runtime_test.go`) when runtime behavior changes
-   - config merge precedence where applicable
-   - happy path and unhappy path for new runtime method(s)
+    - config merge precedence where applicable
+    - happy path and unhappy path for new runtime method(s)
 
 ## Validation Commands
 
@@ -255,13 +255,9 @@ Always run after changes:
 
 Use these files as examples:
 
-- `cmd/zw/command_root.go`
-- `cmd/zw/command_init.go`
-- `cmd/zw/command_version.go`
+- `cmd/zw/command_*`
 - `cmd/zw/runtime.go`
-- `internal/command/root_handler.go`
-- `internal/command/init_handler.go`
-- `internal/command/version_handler.go`
+- `internal/command/*`
 
 ## Maintenance
 
@@ -271,5 +267,4 @@ Update checklist:
 
 1. Keep boundaries section aligned with code
 2. Keep templates aligned with actual signatures
-3. Keep reference file list current
-4. Keep testing requirements aligned with repository policy
+3. Keep testing requirements aligned with repository policy

@@ -74,8 +74,31 @@ func buildCLI() (*cobra.Command, error) {
 		return nil, fmt.Errorf("create version command: %w", err)
 	}
 
+	configCommand, err := newConfigCommand(func(cmd *cobra.Command) error {
+		runtimeConfig, err := rt.Config(cmd)
+		if err != nil {
+			return fmt.Errorf("resolve runtime config: %w", err)
+		}
+
+		runtimeLogger, err := buildRuntimeLogger(runtimeConfig)
+		if err != nil {
+			return fmt.Errorf("build runtime logger: %w", err)
+		}
+
+		handler, err := command.NewConfigHandler(command.ConfigHandlerDeps{Logger: runtimeLogger})
+		if err != nil {
+			return fmt.Errorf("create config handler: %w", err)
+		}
+
+		return handler.Handle(cmd.OutOrStdout(), runtimeConfig)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create config command: %w", err)
+	}
+
 	rootCommand.AddCommand(initCommand)
 	rootCommand.AddCommand(versionCommand)
+	rootCommand.AddCommand(configCommand)
 
 	return rootCommand, nil
 }

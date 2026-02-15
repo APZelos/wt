@@ -58,8 +58,25 @@ func Test_RootCommand(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Contains(t, stdout, "Usage:")
+		assert.Contains(t, stdout, "zw -- version")
+		assert.Contains(t, stdout, "zw -- config")
 		assert.Empty(t, stderr)
 		assert.False(t, called)
+	})
+
+	t.Run("should forward query input when argument separator is used", func(t *testing.T) {
+		capturedQuery := ""
+		cmd := mustNewRootCommand(t, func(_ context.Context, _ *cobra.Command, queryInput string) (string, error) {
+			capturedQuery = queryInput
+			return "/Users/me/src/zw-main", nil
+		})
+
+		stdout, stderr, err := executeCommand(cmd, "--", "version")
+
+		require.NoError(t, err)
+		assert.Equal(t, "/Users/me/src/zw-main\n", stdout)
+		assert.Empty(t, stderr)
+		assert.Equal(t, "version", capturedQuery)
 	})
 
 	t.Run("should map handler output to stdout when query resolves to a target", func(t *testing.T) {

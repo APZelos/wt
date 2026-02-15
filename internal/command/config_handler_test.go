@@ -1,0 +1,61 @@
+package command_test
+
+import (
+	"bytes"
+	"errors"
+	"testing"
+
+	"github.com/apzelos/zw/internal/command"
+	"github.com/apzelos/zw/internal/config"
+	"github.com/apzelos/zw/internal/logger"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func Test_ConfigHandler(t *testing.T) {
+	t.Run("should return constructor error when logger dependency is missing", func(t *testing.T) {
+		handler, err := command.NewConfigHandler(command.ConfigHandlerDeps{})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "logger is required")
+		assert.Nil(t, handler)
+	})
+
+	t.Run("should write effective runtime config to output when debug is disabled", func(t *testing.T) {
+		handler := mustNewConfigHandler(t, command.ConfigHandlerDeps{Logger: logger.NewNoop()})
+
+		var output bytes.Buffer
+		err := handler.Handle(&output, config.RuntimeConfig{})
+
+		require.NoError(t, err)
+		assert.Equal(t, "[debug]\nenabled = false\n", output.String())
+	})
+
+	t.Run("should write effective runtime config to output when debug is enabled", func(t *testing.T) {
+		handler := mustNewConfigHandler(t, command.ConfigHandlerDeps{Logger: logger.NewNoop()})
+
+		var output bytes.Buffer
+		err := handler.Handle(&output, config.RuntimeConfig{Debug: config.DebugConfig{Enabled: true}})
+
+		require.NoError(t, err)
+		assert.Equal(t, "[debug]\nenabled = true\n", output.String())
+	})
+
+	t.Run("should return output write error when writer fails", func(t *testing.T) {
+		handler := mustNewConfigHandler(t, command.ConfigHandlerDeps{Logger: logger.NewNoop()})
+
+		err := handler.Handle(failingWriter{err: errors.New("write failed")}, config.RuntimeConfig{})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "write failed")
+	})
+}
+
+func mustNewConfigHandler(t *testing.T, deps command.ConfigHandlerDeps) *command.ConfigHandler {
+	t.Helper()
+
+	handler, err := command.NewConfigHandler(deps)
+	require.NoError(t, err)
+
+	return handler
+}

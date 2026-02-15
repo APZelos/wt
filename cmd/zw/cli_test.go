@@ -22,7 +22,7 @@ func Test_BuildCLI(t *testing.T) {
 		assert.Equal(t, "bool", debugFlag.Value.Type())
 	})
 
-	t.Run("should include init and version subcommands when cli is built", func(t *testing.T) {
+	t.Run("should include init, version, and config subcommands when cli is built", func(t *testing.T) {
 		cmd, err := buildCLI()
 
 		require.NoError(t, err)
@@ -36,6 +36,11 @@ func Test_BuildCLI(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, versionCommand)
 		assert.Equal(t, "version", versionCommand.Name())
+
+		configCommand, _, err := cmd.Find([]string{"config"})
+		require.NoError(t, err)
+		require.NotNil(t, configCommand)
+		assert.Equal(t, "config", configCommand.Name())
 	})
 
 	t.Run("should execute version subcommand when cli is built", func(t *testing.T) {
@@ -49,6 +54,50 @@ func Test_BuildCLI(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Contains(t, stdout, "zw ")
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should execute config subcommand when cli is built", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		cmd, err := buildCLI()
+
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "config")
+
+		require.NoError(t, err)
+		assert.Equal(t, "[debug]\nenabled = false\n", stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should print config with debug enabled when --debug is provided", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		t.Setenv("XDG_STATE_HOME", t.TempDir())
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "--debug", "config")
+
+		require.NoError(t, err)
+		assert.Equal(t, "[debug]\nenabled = true\n", stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should treat reserved command names as query input when argument separator is used", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		setWorkingDirectory(t, repositoryRoot)
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "--", "version")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "no worktree matches query \"version\"")
+		assert.Empty(t, stdout)
 		assert.Empty(t, stderr)
 	})
 
@@ -221,6 +270,23 @@ func Test_BuildCLI(t *testing.T) {
 		require.NoError(t, err)
 
 		stdout, stderr, err := executeCommand(cmd, "version")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, localConfigPath)
+		assert.Empty(t, stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should fail config command execution when local config file is malformed", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		localConfigPath := filepath.Join(repositoryRoot, localConfigFileName)
+		require.NoError(t, os.WriteFile(localConfigPath, []byte("[debug]\nenabled = \"yes\"\n"), 0o644))
+		setWorkingDirectory(t, repositoryRoot)
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "config")
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, localConfigPath)
