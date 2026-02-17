@@ -7,6 +7,7 @@ import (
 
 	"github.com/apzelos/zw"
 	"github.com/apzelos/zw/internal/command"
+	"github.com/apzelos/zw/internal/logger"
 	"github.com/apzelos/zw/internal/match"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -149,6 +150,72 @@ func Test_RootHandler(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "/Users/me/src/zw-my-feature", target)
 	})
+
+	t.Run("should return matched worktree path when exact misses and fuzzy fallback finds one match", func(t *testing.T) {
+		hybridMatcher := mustNewHybridMatcher(t)
+
+		handler := mustNewRootHandler(t, command.RootHandlerDeps{
+			WorktreeLister: &stubWorktreeLister{
+				candidates: []zw.Candidate{
+					{
+						Display: "main",
+						Target:  "/Users/me/src/zw-main",
+						Terms: []zw.MatchTerm{
+							{Value: "main", Source: zw.MatchTermSourceBranch},
+							{Value: "zw-main", Source: zw.MatchTermSourceDirectory},
+						},
+					},
+					{
+						Display: "my-feature",
+						Target:  "/Users/me/src/zw-my-feature",
+						Terms: []zw.MatchTerm{
+							{Value: "my-feature", Source: zw.MatchTermSourceBranch},
+							{Value: "zw-my-feature", Source: zw.MatchTermSourceDirectory},
+						},
+					},
+				},
+			},
+			Matcher: hybridMatcher,
+		})
+
+		target, err := handler.Handle(t.Context(), "myf")
+
+		require.NoError(t, err)
+		assert.Equal(t, "/Users/me/src/zw-my-feature", target)
+	})
+
+	t.Run("should keep exact path selection when exact returns one match and fuzzy could also match", func(t *testing.T) {
+		hybridMatcher := mustNewHybridMatcher(t)
+
+		handler := mustNewRootHandler(t, command.RootHandlerDeps{
+			WorktreeLister: &stubWorktreeLister{
+				candidates: []zw.Candidate{
+					{
+						Display: "main",
+						Target:  "/Users/me/src/zw-main",
+						Terms: []zw.MatchTerm{
+							{Value: "main", Source: zw.MatchTermSourceBranch},
+							{Value: "zw-main", Source: zw.MatchTermSourceDirectory},
+						},
+					},
+					{
+						Display: "maintain",
+						Target:  "/Users/me/src/zw-maintain",
+						Terms: []zw.MatchTerm{
+							{Value: "maintain", Source: zw.MatchTermSourceBranch},
+							{Value: "zw-maintain", Source: zw.MatchTermSourceDirectory},
+						},
+					},
+				},
+			},
+			Matcher: hybridMatcher,
+		})
+
+		target, err := handler.Handle(t.Context(), "main")
+
+		require.NoError(t, err)
+		assert.Equal(t, "/Users/me/src/zw-main", target)
+	})
 }
 
 type stubWorktreeLister struct {
@@ -184,4 +251,17 @@ func mustNewRootHandler(t *testing.T, deps command.RootHandlerDeps) *command.Roo
 	require.NoError(t, err)
 
 	return handler
+}
+
+func mustNewHybridMatcher(t *testing.T) *match.HybridMatcher {
+	t.Helper()
+
+	hybridMatcher, err := match.NewHybridMatcher(match.HybridMatcherDeps{
+		ExactMatcher: match.NewExactMatcher(),
+		FuzzyMatcher: match.NewFuzzyMatcher(),
+		Logger:       logger.NewNoop(),
+	})
+	require.NoError(t, err)
+
+	return hybridMatcher
 }

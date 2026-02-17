@@ -101,6 +101,21 @@ func Test_BuildCLI(t *testing.T) {
 		assert.Empty(t, stderr)
 	})
 
+	t.Run("should resolve query with fuzzy fallback when exact matching has no result", func(t *testing.T) {
+		primaryWorktreeDirectory, _ := createLinkedWorktreeLayout(t)
+		setWorkingDirectory(t, primaryWorktreeDirectory)
+		expectedWorktreePath := mustResolvePath(t, primaryWorktreeDirectory)
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "ma")
+
+		require.NoError(t, err)
+		assert.Equal(t, expectedWorktreePath+"\n", stdout)
+		assert.Empty(t, stderr)
+	})
+
 	t.Run("should enable debug logging when --debug is provided", func(t *testing.T) {
 		setWorkingDirectory(t, t.TempDir())
 
@@ -120,6 +135,30 @@ func Test_BuildCLI(t *testing.T) {
 		debugLogContent, err := os.ReadFile(debugLogPath)
 		require.NoError(t, err)
 		assert.Contains(t, string(debugLogContent), "printing version")
+	})
+
+	t.Run("should emit matcher decision logs when debug logging is enabled", func(t *testing.T) {
+		stateHome := t.TempDir()
+		t.Setenv("XDG_STATE_HOME", stateHome)
+
+		primaryWorktreeDirectory, _ := createLinkedWorktreeLayout(t)
+		setWorkingDirectory(t, primaryWorktreeDirectory)
+		expectedWorktreePath := mustResolvePath(t, primaryWorktreeDirectory)
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "--debug", "ma")
+
+		require.NoError(t, err)
+		assert.Equal(t, expectedWorktreePath+"\n", stdout)
+		assert.Empty(t, stderr)
+
+		debugLogPath := filepath.Join(stateHome, "zw", "debug.log")
+		debugLogContent, err := os.ReadFile(debugLogPath)
+		require.NoError(t, err)
+		assert.Contains(t, string(debugLogContent), "matcher decision: strategy=hybrid path=exact->fuzzy")
+		assert.Contains(t, string(debugLogContent), "normalized_query=\"ma\"")
 	})
 
 	t.Run("should keep debug logging disabled when --debug=false is provided", func(t *testing.T) {
@@ -293,4 +332,13 @@ func Test_BuildCLI(t *testing.T) {
 		assert.Empty(t, stdout)
 		assert.Empty(t, stderr)
 	})
+}
+
+func mustResolvePath(t *testing.T, path string) string {
+	t.Helper()
+
+	resolvedPath, err := filepath.EvalSymlinks(path)
+	require.NoError(t, err)
+
+	return resolvedPath
 }

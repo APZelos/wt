@@ -24,9 +24,18 @@ func buildCLI() (*cobra.Command, error) {
 			return "", fmt.Errorf("create git client: %w", err)
 		}
 
+		hybridMatcher, err := match.NewHybridMatcher(match.HybridMatcherDeps{
+			ExactMatcher: match.NewExactMatcher(),
+			FuzzyMatcher: match.NewFuzzyMatcher(),
+			Logger:       runtimeLogger,
+		})
+		if err != nil {
+			return "", fmt.Errorf("create hybrid matcher: %w", err)
+		}
+
 		handler, err := command.NewRootHandler(command.RootHandlerDeps{
 			WorktreeLister: gitClient,
-			Matcher:        match.NewExactMatcher(),
+			Matcher:        hybridMatcher,
 		})
 		if err != nil {
 			return "", fmt.Errorf("create root handler: %w", err)
