@@ -77,7 +77,7 @@ func Test_BuildCLI(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd, "config")
 
 		require.NoError(t, err)
-		assert.Equal(t, "[debug]\nenabled = false\n\n[matching]\nstrategy = 'hybrid'\n", stdout)
+		assert.Equal(t, "[debug]\nenabled = false\n\n[match]\nstrategy = 'hybrid'\n", stdout)
 		assert.Empty(t, stderr)
 	})
 
@@ -92,7 +92,7 @@ func Test_BuildCLI(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd, "--debug", "config")
 
 		require.NoError(t, err)
-		assert.Equal(t, "[debug]\nenabled = true\n\n[matching]\nstrategy = 'hybrid'\n", stdout)
+		assert.Equal(t, "[debug]\nenabled = true\n\n[match]\nstrategy = 'hybrid'\n", stdout)
 		assert.Empty(t, stderr)
 	})
 
@@ -158,13 +158,13 @@ func Test_BuildCLI(t *testing.T) {
 
 	t.Run("should allow match strategy flag to override local and global config values", func(t *testing.T) {
 		repositoryRoot := createRepository(t)
-		writeLocalConfig(t, repositoryRoot, "[matching]\nstrategy = \"exact\"\n")
+		writeLocalConfig(t, repositoryRoot, "[match]\nstrategy = \"exact\"\n")
 		setWorkingDirectory(t, repositoryRoot)
 		expectedWorktreePath := mustResolvePath(t, repositoryRoot)
 
 		globalConfigHome := t.TempDir()
 		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
-		writeGlobalConfig(t, globalConfigHome, "[matching]\nstrategy = \"fuzzy\"\n")
+		writeGlobalConfig(t, globalConfigHome, "[match]\nstrategy = \"fuzzy\"\n")
 
 		cmd, err := buildCLI()
 		require.NoError(t, err)
@@ -186,6 +186,20 @@ func Test_BuildCLI(t *testing.T) {
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "invalid match strategy")
+		assert.Empty(t, stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should reject legacy --matching-strategy flag name", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "--matching-strategy", "fuzzy", "version")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "unknown flag: --matching-strategy")
 		assert.Empty(t, stdout)
 		assert.Empty(t, stderr)
 	})

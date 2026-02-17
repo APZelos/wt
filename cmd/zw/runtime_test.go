@@ -77,7 +77,7 @@ func Test_Runtime_Logger(t *testing.T) {
 func Test_buildRuntimeMatcher(t *testing.T) {
 	t.Run("should build exact matcher when strategy is exact", func(t *testing.T) {
 		runtimeMatcher, err := buildRuntimeMatcher(
-			config.RuntimeConfig{Matching: config.MatchingConfig{Strategy: config.MatchStrategyExact}},
+			config.RuntimeConfig{Match: config.MatchConfig{Strategy: config.MatchStrategyExact}},
 			logger.NewNoop(),
 		)
 
@@ -87,7 +87,7 @@ func Test_buildRuntimeMatcher(t *testing.T) {
 
 	t.Run("should build fuzzy matcher when strategy is fuzzy", func(t *testing.T) {
 		runtimeMatcher, err := buildRuntimeMatcher(
-			config.RuntimeConfig{Matching: config.MatchingConfig{Strategy: config.MatchStrategyFuzzy}},
+			config.RuntimeConfig{Match: config.MatchConfig{Strategy: config.MatchStrategyFuzzy}},
 			logger.NewNoop(),
 		)
 
@@ -97,7 +97,7 @@ func Test_buildRuntimeMatcher(t *testing.T) {
 
 	t.Run("should build hybrid matcher when strategy is hybrid", func(t *testing.T) {
 		runtimeMatcher, err := buildRuntimeMatcher(
-			config.RuntimeConfig{Matching: config.MatchingConfig{Strategy: config.MatchStrategyHybrid}},
+			config.RuntimeConfig{Match: config.MatchConfig{Strategy: config.MatchStrategyHybrid}},
 			logger.NewNoop(),
 		)
 
@@ -107,7 +107,7 @@ func Test_buildRuntimeMatcher(t *testing.T) {
 
 	t.Run("should return error when hybrid matcher dependencies are invalid", func(t *testing.T) {
 		runtimeMatcher, err := buildRuntimeMatcher(
-			config.RuntimeConfig{Matching: config.MatchingConfig{Strategy: config.MatchStrategyHybrid}},
+			config.RuntimeConfig{Match: config.MatchConfig{Strategy: config.MatchStrategyHybrid}},
 			nil,
 		)
 
@@ -118,7 +118,7 @@ func Test_buildRuntimeMatcher(t *testing.T) {
 
 	t.Run("should return error when runtime match strategy is unsupported", func(t *testing.T) {
 		runtimeMatcher, err := buildRuntimeMatcher(
-			config.RuntimeConfig{Matching: config.MatchingConfig{Strategy: config.MatchStrategy("unknown")}},
+			config.RuntimeConfig{Match: config.MatchConfig{Strategy: config.MatchStrategy("unknown")}},
 			logger.NewNoop(),
 		)
 
@@ -148,7 +148,7 @@ func Test_Runtime_Config(t *testing.T) {
 		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
-		assert.Equal(t, config.MatchStrategyHybrid, runtimeConfig.Matching.Strategy)
+		assert.Equal(t, config.MatchStrategyHybrid, runtimeConfig.Match.Strategy)
 	})
 
 	t.Run("should apply last layer value when debug flag is not provided", func(t *testing.T) {
@@ -172,14 +172,14 @@ func Test_Runtime_Config(t *testing.T) {
 		setWorkingDirectory(t, t.TempDir())
 
 		rt := newTestRuntime(
-			config.LayerConfig{Matching: config.MatchingLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyExact)}},
-			config.LayerConfig{Matching: config.MatchingLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyFuzzy)}},
+			config.LayerConfig{Match: config.MatchLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyExact)}},
+			config.LayerConfig{Match: config.MatchLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyFuzzy)}},
 		)
 
 		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
-		assert.Equal(t, config.MatchStrategyFuzzy, runtimeConfig.Matching.Strategy)
+		assert.Equal(t, config.MatchStrategyFuzzy, runtimeConfig.Match.Strategy)
 	})
 
 	t.Run("should enable debug when --debug is provided", func(t *testing.T) {
@@ -201,7 +201,7 @@ func Test_Runtime_Config(t *testing.T) {
 		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t, "--match-strategy", "fuzzy"))
 
 		require.NoError(t, err)
-		assert.Equal(t, config.MatchStrategyFuzzy, runtimeConfig.Matching.Strategy)
+		assert.Equal(t, config.MatchStrategyFuzzy, runtimeConfig.Match.Strategy)
 	})
 
 	t.Run("should normalize match strategy input from flags", func(t *testing.T) {
@@ -212,7 +212,7 @@ func Test_Runtime_Config(t *testing.T) {
 		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t, "--match-strategy", "HyBrId"))
 
 		require.NoError(t, err)
-		assert.Equal(t, config.MatchStrategyHybrid, runtimeConfig.Matching.Strategy)
+		assert.Equal(t, config.MatchStrategyHybrid, runtimeConfig.Match.Strategy)
 	})
 
 	t.Run("should return error when --match-strategy is invalid", func(t *testing.T) {
@@ -315,17 +315,17 @@ func Test_Runtime_Config(t *testing.T) {
 
 	t.Run("should allow match strategy flag to override global and local config values", func(t *testing.T) {
 		repositoryRoot := createRepository(t)
-		writeLocalConfig(t, repositoryRoot, "[matching]\nstrategy = \"exact\"\n")
+		writeLocalConfig(t, repositoryRoot, "[match]\nstrategy = \"exact\"\n")
 		setWorkingDirectory(t, repositoryRoot)
 
 		globalConfigHome := t.TempDir()
 		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
-		writeGlobalConfig(t, globalConfigHome, "[matching]\nstrategy = \"fuzzy\"\n")
+		writeGlobalConfig(t, globalConfigHome, "[match]\nstrategy = \"fuzzy\"\n")
 
 		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t, "--match-strategy", "hybrid"))
 
 		require.NoError(t, err)
-		assert.Equal(t, config.MatchStrategyHybrid, runtimeConfig.Matching.Strategy)
+		assert.Equal(t, config.MatchStrategyHybrid, runtimeConfig.Match.Strategy)
 	})
 
 	t.Run("should load global config from HOME when XDG config home is not set", func(t *testing.T) {
@@ -385,7 +385,7 @@ func Test_Runtime_Config(t *testing.T) {
 	t.Run("should return error with path when local match strategy is invalid", func(t *testing.T) {
 		repositoryRoot := createRepository(t)
 		localConfigPath := filepath.Join(repositoryRoot, localConfigFileName)
-		require.NoError(t, os.WriteFile(localConfigPath, []byte("[matching]\nstrategy = \"unknown\"\n"), 0o644))
+		require.NoError(t, os.WriteFile(localConfigPath, []byte("[match]\nstrategy = \"unknown\"\n"), 0o644))
 		setWorkingDirectory(t, repositoryRoot)
 
 		_, err := NewRuntime().Config(newRuntimeConfigCommand(t))
@@ -415,7 +415,7 @@ func Test_Runtime_Config(t *testing.T) {
 
 		globalConfigHome := t.TempDir()
 		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
-		globalConfigPath := writeGlobalConfig(t, globalConfigHome, "[matching]\nstrategy = \"unknown\"\n")
+		globalConfigPath := writeGlobalConfig(t, globalConfigHome, "[match]\nstrategy = \"unknown\"\n")
 
 		_, err := NewRuntime().Config(newRuntimeConfigCommand(t))
 

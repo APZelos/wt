@@ -17,11 +17,11 @@ func Test_DefaultLayerConfig(t *testing.T) {
 		}
 	})
 
-	t.Run("should default matching strategy to hybrid", func(t *testing.T) {
+	t.Run("should default match strategy to hybrid", func(t *testing.T) {
 		layerConfig := config.DefaultLayerConfig()
 
-		if assert.NotNil(t, layerConfig.Matching.Strategy) {
-			assert.Equal(t, config.MatchStrategyHybrid, *layerConfig.Matching.Strategy)
+		if assert.NotNil(t, layerConfig.Match.Strategy) {
+			assert.Equal(t, config.MatchStrategyHybrid, *layerConfig.Match.Strategy)
 		}
 	})
 }
@@ -33,7 +33,7 @@ func Test_MergeLayerConfigs(t *testing.T) {
 			config.LayerConfig{},
 		)
 
-		assert.Empty(t, runtimeConfig.Matching.Strategy)
+		assert.Empty(t, runtimeConfig.Match.Strategy)
 	})
 
 	t.Run("should keep lower-priority value when higher-priority layer does not set debug", func(t *testing.T) {
@@ -58,22 +58,22 @@ func Test_MergeLayerConfigs(t *testing.T) {
 
 	t.Run("should keep lower-priority match strategy when higher-priority layer does not set it", func(t *testing.T) {
 		runtimeConfig := config.MergeLayerConfigs(
-			config.LayerConfig{Matching: config.MatchingLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyFuzzy)}},
+			config.LayerConfig{Match: config.MatchLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyFuzzy)}},
 			config.LayerConfig{},
 		)
 
-		assert.Equal(t, config.MatchStrategyFuzzy, runtimeConfig.Matching.Strategy)
+		assert.Equal(t, config.MatchStrategyFuzzy, runtimeConfig.Match.Strategy)
 	})
 
 	t.Run("should apply last non-nil match strategy across layers", func(t *testing.T) {
 		runtimeConfig := config.MergeLayerConfigs(
-			config.LayerConfig{Matching: config.MatchingLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyHybrid)}},
+			config.LayerConfig{Match: config.MatchLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyHybrid)}},
 			config.LayerConfig{},
-			config.LayerConfig{Matching: config.MatchingLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyFuzzy)}},
-			config.LayerConfig{Matching: config.MatchingLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyExact)}},
+			config.LayerConfig{Match: config.MatchLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyFuzzy)}},
+			config.LayerConfig{Match: config.MatchLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyExact)}},
 		)
 
-		assert.Equal(t, config.MatchStrategyExact, runtimeConfig.Matching.Strategy)
+		assert.Equal(t, config.MatchStrategyExact, runtimeConfig.Match.Strategy)
 	})
 }
 

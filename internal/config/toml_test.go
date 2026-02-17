@@ -10,23 +10,23 @@ import (
 
 func Test_ParseLayerConfigTOML(t *testing.T) {
 	t.Run("should decode known TOML fields into a layer config", func(t *testing.T) {
-		layerConfig, err := config.ParseLayerConfigTOML([]byte("[debug]\nenabled = true\n\n[matching]\nstrategy = \"fuzzy\"\n"))
+		layerConfig, err := config.ParseLayerConfigTOML([]byte("[debug]\nenabled = true\n\n[match]\nstrategy = \"fuzzy\"\n"))
 
 		require.NoError(t, err)
 		if assert.NotNil(t, layerConfig.Debug.Enabled) {
 			assert.True(t, *layerConfig.Debug.Enabled)
 		}
-		if assert.NotNil(t, layerConfig.Matching.Strategy) {
-			assert.Equal(t, config.MatchStrategyFuzzy, *layerConfig.Matching.Strategy)
+		if assert.NotNil(t, layerConfig.Match.Strategy) {
+			assert.Equal(t, config.MatchStrategyFuzzy, *layerConfig.Match.Strategy)
 		}
 	})
 
-	t.Run("should normalize matching strategy values", func(t *testing.T) {
-		layerConfig, err := config.ParseLayerConfigTOML([]byte("[matching]\nstrategy = \" HyBrId \"\n"))
+	t.Run("should normalize match strategy values", func(t *testing.T) {
+		layerConfig, err := config.ParseLayerConfigTOML([]byte("[match]\nstrategy = \" HyBrId \"\n"))
 
 		require.NoError(t, err)
-		if assert.NotNil(t, layerConfig.Matching.Strategy) {
-			assert.Equal(t, config.MatchStrategyHybrid, *layerConfig.Matching.Strategy)
+		if assert.NotNil(t, layerConfig.Match.Strategy) {
+			assert.Equal(t, config.MatchStrategyHybrid, *layerConfig.Match.Strategy)
 		}
 	})
 
@@ -44,8 +44,8 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		assert.ErrorContains(t, err, "cannot decode")
 	})
 
-	t.Run("should return error when matching strategy is invalid", func(t *testing.T) {
-		_, err := config.ParseLayerConfigTOML([]byte("[matching]\nstrategy = \"unknown\"\n"))
+	t.Run("should return error when match strategy is invalid", func(t *testing.T) {
+		_, err := config.ParseLayerConfigTOML([]byte("[match]\nstrategy = \"unknown\"\n"))
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "invalid match strategy")
@@ -57,6 +57,6 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Nil(t, layerConfig.Debug.Enabled)
-		assert.Nil(t, layerConfig.Matching.Strategy)
+		assert.Nil(t, layerConfig.Match.Strategy)
 	})
 }

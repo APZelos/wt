@@ -91,7 +91,7 @@ func buildRuntimeLogger(runtimeConfig config.RuntimeConfig) (zw.Logger, error) {
 }
 
 func buildRuntimeMatcher(runtimeConfig config.RuntimeConfig, runtimeLogger zw.Logger) (match.Matcher, error) {
-	strategy := runtimeConfig.Matching.Strategy
+	strategy := runtimeConfig.Match.Strategy
 	if err := config.ValidateRuntimeMatchStrategy(strategy); err != nil {
 		return nil, err
 	}
@@ -224,7 +224,7 @@ func flagLayerConfig(cmd *cobra.Command) (config.LayerConfig, error) {
 			return config.LayerConfig{}, fmt.Errorf("parse %q flag: %w", matchStrategyFlagName, err)
 		}
 
-		flagLayer.Matching.Strategy = matchStrategyPointer(strategy)
+		flagLayer.Match.Strategy = matchStrategyPointer(strategy)
 	}
 
 	return flagLayer, nil

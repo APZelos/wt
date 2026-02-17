@@ -8,14 +8,14 @@ import (
 )
 
 func RenderRuntimeConfigTOML(runtimeConfig RuntimeConfig) (string, error) {
-	err := ValidateRuntimeMatchStrategy(runtimeConfig.Matching.Strategy)
+	err := ValidateRuntimeMatchStrategy(runtimeConfig.Match.Strategy)
 	if err != nil {
 		return "", fmt.Errorf("validate runtime match strategy: %w", err)
 	}
 
 	publicConfig := runtimeConfigPublicView{
-		Debug:    debugRuntimeConfigPublicView{Enabled: runtimeConfig.Debug.Enabled},
-		Matching: matchingRuntimeConfigPublicView{Strategy: runtimeConfig.Matching.Strategy},
+		Debug: debugRuntimeConfigPublicView{Enabled: runtimeConfig.Debug.Enabled},
+		Match: matchRuntimeConfigPublicView{Strategy: runtimeConfig.Match.Strategy},
 	}
 
 	var output bytes.Buffer
@@ -30,14 +30,14 @@ func RenderRuntimeConfigTOML(runtimeConfig RuntimeConfig) (string, error) {
 }
 
 type runtimeConfigPublicView struct {
-	Debug    debugRuntimeConfigPublicView    `toml:"debug"`
-	Matching matchingRuntimeConfigPublicView `toml:"matching"`
+	Debug debugRuntimeConfigPublicView `toml:"debug"`
+	Match matchRuntimeConfigPublicView `toml:"match"`
 }
 
 type debugRuntimeConfigPublicView struct {
 	Enabled bool `toml:"enabled"`
 }
 
-type matchingRuntimeConfigPublicView struct {
+type matchRuntimeConfigPublicView struct {
 	Strategy MatchStrategy `toml:"strategy"`
 }

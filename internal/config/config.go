@@ -7,15 +7,15 @@ import (
 )
 
 type RuntimeConfig struct {
-	Debug    DebugConfig
-	Matching MatchingConfig
+	Debug DebugConfig
+	Match MatchConfig
 }
 
 type DebugConfig struct {
 	Enabled bool
 }
 
-type MatchingConfig struct {
+type MatchConfig struct {
 	Strategy MatchStrategy
 }
 
@@ -28,15 +28,15 @@ const (
 )
 
 type LayerConfig struct {
-	Debug    DebugLayerConfig    `toml:"debug"`
-	Matching MatchingLayerConfig `toml:"matching"`
+	Debug DebugLayerConfig `toml:"debug"`
+	Match MatchLayerConfig `toml:"match"`
 }
 
 type DebugLayerConfig struct {
 	Enabled *bool `toml:"enabled"`
 }
 
-type MatchingLayerConfig struct {
+type MatchLayerConfig struct {
 	Strategy *MatchStrategy `toml:"strategy"`
 }
 
@@ -69,8 +69,8 @@ func DefaultLayerConfig() LayerConfig {
 	defaultStrategy := MatchStrategyHybrid
 
 	return LayerConfig{
-		Debug:    DebugLayerConfig{Enabled: &debugDisabled},
-		Matching: MatchingLayerConfig{Strategy: &defaultStrategy},
+		Debug: DebugLayerConfig{Enabled: &debugDisabled},
+		Match: MatchLayerConfig{Strategy: &defaultStrategy},
 	}
 }
 
@@ -82,8 +82,8 @@ func MergeLayerConfigs(layers ...LayerConfig) RuntimeConfig {
 			runtimeConfig.Debug.Enabled = *layer.Debug.Enabled
 		}
 
-		if layer.Matching.Strategy != nil {
-			runtimeConfig.Matching.Strategy = *layer.Matching.Strategy
+		if layer.Match.Strategy != nil {
+			runtimeConfig.Match.Strategy = *layer.Match.Strategy
 		}
 	}
 
@@ -91,16 +91,16 @@ func MergeLayerConfigs(layers ...LayerConfig) RuntimeConfig {
 }
 
 func normalizeLayerConfig(layerConfig LayerConfig) (LayerConfig, error) {
-	if layerConfig.Matching.Strategy == nil {
+	if layerConfig.Match.Strategy == nil {
 		return layerConfig, nil
 	}
 
-	normalizedStrategy, err := ParseMatchStrategy(string(*layerConfig.Matching.Strategy))
+	normalizedStrategy, err := ParseMatchStrategy(string(*layerConfig.Match.Strategy))
 	if err != nil {
 		return LayerConfig{}, err
 	}
 
-	layerConfig.Matching.Strategy = matchStrategyPointer(normalizedStrategy)
+	layerConfig.Match.Strategy = matchStrategyPointer(normalizedStrategy)
 
 	return layerConfig, nil
 }

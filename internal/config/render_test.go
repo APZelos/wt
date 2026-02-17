@@ -9,13 +9,13 @@ import (
 )
 
 func Test_RenderRuntimeConfigTOML(t *testing.T) {
-	t.Run("should render debug and matching sections with defaults from layer resolution", func(t *testing.T) {
+	t.Run("should render debug and match sections with defaults from layer resolution", func(t *testing.T) {
 		runtimeConfig := config.MergeLayerConfigs(config.DefaultLayerConfig())
 
 		output, err := config.RenderRuntimeConfigTOML(runtimeConfig)
 
 		require.NoError(t, err)
-		assert.Equal(t, "[debug]\nenabled = false\n\n[matching]\nstrategy = 'hybrid'\n", output)
+		assert.Equal(t, "[debug]\nenabled = false\n\n[match]\nstrategy = 'hybrid'\n", output)
 	})
 
 	t.Run("should return error when runtime strategy is unresolved", func(t *testing.T) {
@@ -28,7 +28,7 @@ func Test_RenderRuntimeConfigTOML(t *testing.T) {
 
 	t.Run("should return error when runtime strategy is unsupported", func(t *testing.T) {
 		output, err := config.RenderRuntimeConfigTOML(config.RuntimeConfig{
-			Matching: config.MatchingConfig{Strategy: config.MatchStrategy("unsupported")},
+			Match: config.MatchConfig{Strategy: config.MatchStrategy("unsupported")},
 		})
 
 		require.Error(t, err)
@@ -36,22 +36,22 @@ func Test_RenderRuntimeConfigTOML(t *testing.T) {
 		assert.Empty(t, output)
 	})
 
-	t.Run("should render debug and matching sections with configured values", func(t *testing.T) {
+	t.Run("should render debug and match sections with configured values", func(t *testing.T) {
 		runtimeConfig := config.RuntimeConfig{
-			Debug:    config.DebugConfig{Enabled: true},
-			Matching: config.MatchingConfig{Strategy: config.MatchStrategyExact},
+			Debug: config.DebugConfig{Enabled: true},
+			Match: config.MatchConfig{Strategy: config.MatchStrategyExact},
 		}
 
 		output, err := config.RenderRuntimeConfigTOML(runtimeConfig)
 
 		require.NoError(t, err)
-		assert.Equal(t, "[debug]\nenabled = true\n\n[matching]\nstrategy = 'exact'\n", output)
+		assert.Equal(t, "[debug]\nenabled = true\n\n[match]\nstrategy = 'exact'\n", output)
 	})
 
 	t.Run("should return deterministic output across calls", func(t *testing.T) {
 		runtimeConfig := config.RuntimeConfig{
-			Debug:    config.DebugConfig{Enabled: true},
-			Matching: config.MatchingConfig{Strategy: config.MatchStrategyExact},
+			Debug: config.DebugConfig{Enabled: true},
+			Match: config.MatchConfig{Strategy: config.MatchStrategyExact},
 		}
 
 		firstOutput, firstErr := config.RenderRuntimeConfigTOML(runtimeConfig)

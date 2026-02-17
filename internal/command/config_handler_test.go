@@ -29,7 +29,7 @@ func Test_ConfigHandler(t *testing.T) {
 		err := handler.Handle(&output, runtimeConfig)
 
 		require.NoError(t, err)
-		assert.Equal(t, "[debug]\nenabled = false\n\n[matching]\nstrategy = 'hybrid'\n", output.String())
+		assert.Equal(t, "[debug]\nenabled = false\n\n[match]\nstrategy = 'hybrid'\n", output.String())
 	})
 
 	t.Run("should write effective runtime config to output when debug is enabled", func(t *testing.T) {
@@ -37,12 +37,12 @@ func Test_ConfigHandler(t *testing.T) {
 
 		var output bytes.Buffer
 		err := handler.Handle(&output, config.RuntimeConfig{
-			Debug:    config.DebugConfig{Enabled: true},
-			Matching: config.MatchingConfig{Strategy: config.MatchStrategyFuzzy},
+			Debug: config.DebugConfig{Enabled: true},
+			Match: config.MatchConfig{Strategy: config.MatchStrategyFuzzy},
 		})
 
 		require.NoError(t, err)
-		assert.Equal(t, "[debug]\nenabled = true\n\n[matching]\nstrategy = 'fuzzy'\n", output.String())
+		assert.Equal(t, "[debug]\nenabled = true\n\n[match]\nstrategy = 'fuzzy'\n", output.String())
 	})
 
 	t.Run("should return output write error when writer fails", func(t *testing.T) {
