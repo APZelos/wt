@@ -10,6 +10,7 @@ import (
 	"github.com/apzelos/zw/internal/config"
 	"github.com/apzelos/zw/internal/git"
 	"github.com/apzelos/zw/internal/logger"
+	"github.com/apzelos/zw/internal/match"
 	"github.com/spf13/cobra"
 )
 
@@ -18,7 +19,8 @@ type Runtime struct {
 }
 
 const (
-	debugFlagName = "debug"
+	debugFlagName         = "debug"
+	matchStrategyFlagName = "match-strategy"
 
 	localConfigFileName = ".zw.toml"
 
@@ -45,8 +47,13 @@ func (rt *Runtime) Config(cmd *cobra.Command) (config.RuntimeConfig, error) {
 		return config.RuntimeConfig{}, fmt.Errorf("resolve local config: %w", err)
 	}
 
+	flagLayer, err := flagLayerConfig(cmd)
+	if err != nil {
+		return config.RuntimeConfig{}, fmt.Errorf("resolve flag config: %w", err)
+	}
+
 	layers := append([]config.LayerConfig(nil), rt.layers...)
-	layers = append(layers, globalLayer, localLayer, flagLayerConfig(cmd))
+	layers = append(layers, globalLayer, localLayer, flagLayer)
 
 	return config.MergeLayerConfigs(layers...), nil
 }
@@ -81,6 +88,30 @@ func buildRuntimeLogger(runtimeConfig config.RuntimeConfig) (zw.Logger, error) {
 	}
 
 	return fileLogger, nil
+}
+
+func buildRuntimeMatcher(runtimeConfig config.RuntimeConfig, runtimeLogger zw.Logger) (match.Matcher, error) {
+	strategy := config.EffectiveMatchStrategy(runtimeConfig.Matching.Strategy)
+
+	switch strategy {
+	case config.MatchStrategyExact:
+		return match.NewExactMatcher(), nil
+	case config.MatchStrategyFuzzy:
+		return match.NewFuzzyMatcher(), nil
+	case config.MatchStrategyHybrid:
+		hybridMatcher, err := match.NewHybridMatcher(match.HybridMatcherDeps{
+			ExactMatcher: match.NewExactMatcher(),
+			FuzzyMatcher: match.NewFuzzyMatcher(),
+			Logger:       runtimeLogger,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("create hybrid matcher: %w", err)
+		}
+
+		return hybridMatcher, nil
+	default:
+		return nil, fmt.Errorf("unsupported runtime match strategy %q", strategy)
+	}
 }
 
 func globalLayerConfig() (config.LayerConfig, error) {
@@ -162,24 +193,38 @@ func readOptionalLayerConfig(path string) (config.LayerConfig, error) {
 	return layerConfig, nil
 }
 
-func flagLayerConfig(cmd *cobra.Command) config.LayerConfig {
+func flagLayerConfig(cmd *cobra.Command) (config.LayerConfig, error) {
 	if cmd == nil {
-		return config.LayerConfig{}
+		return config.LayerConfig{}, nil
 	}
 
 	flags := cmd.Flags()
-	if !flags.Changed(debugFlagName) {
-		return config.LayerConfig{}
+	flagLayer := config.LayerConfig{}
+
+	if flags.Changed(debugFlagName) {
+		debugEnabled, err := flags.GetBool(debugFlagName)
+		if err != nil {
+			return config.LayerConfig{}, fmt.Errorf("read %q flag: %w", debugFlagName, err)
+		}
+
+		flagLayer.Debug.Enabled = boolPointer(debugEnabled)
 	}
 
-	debugEnabled, err := flags.GetBool(debugFlagName)
-	if err != nil {
-		return config.LayerConfig{}
+	if flags.Changed(matchStrategyFlagName) {
+		strategyInput, err := flags.GetString(matchStrategyFlagName)
+		if err != nil {
+			return config.LayerConfig{}, fmt.Errorf("read %q flag: %w", matchStrategyFlagName, err)
+		}
+
+		strategy, err := config.ParseMatchStrategy(strategyInput)
+		if err != nil {
+			return config.LayerConfig{}, fmt.Errorf("parse %q flag: %w", matchStrategyFlagName, err)
+		}
+
+		flagLayer.Matching.Strategy = matchStrategyPointer(strategy)
 	}
 
-	return config.LayerConfig{
-		Debug: config.DebugLayerConfig{Enabled: boolPointer(debugEnabled)},
-	}
+	return flagLayer, nil
 }
 
 func pathExists(path string) (bool, error) {
@@ -195,5 +240,9 @@ func pathExists(path string) (bool, error) {
 }
 
 func boolPointer(value bool) *bool {
+	return &value
+}
+
+func matchStrategyPointer(value config.MatchStrategy) *config.MatchStrategy {
 	return &value
 }

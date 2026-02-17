@@ -5,8 +5,8 @@ import (
 	"fmt"
 
 	"github.com/apzelos/zw/internal/command"
+	"github.com/apzelos/zw/internal/config"
 	"github.com/apzelos/zw/internal/git"
-	"github.com/apzelos/zw/internal/match"
 	"github.com/spf13/cobra"
 )
 
@@ -14,9 +14,14 @@ func buildCLI() (*cobra.Command, error) {
 	rt := NewRuntime()
 
 	rootCommand, err := newRootCommand(func(ctx context.Context, cmd *cobra.Command, queryInput string) (string, error) {
-		runtimeLogger, err := rt.Logger(cmd)
+		runtimeConfig, err := rt.Config(cmd)
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("resolve runtime config: %w", err)
+		}
+
+		runtimeLogger, err := buildRuntimeLogger(runtimeConfig)
+		if err != nil {
+			return "", fmt.Errorf("build runtime logger: %w", err)
 		}
 
 		gitClient, err := git.New(git.Deps{Runner: &git.ExecRunner{}, Logger: runtimeLogger})
@@ -24,18 +29,14 @@ func buildCLI() (*cobra.Command, error) {
 			return "", fmt.Errorf("create git client: %w", err)
 		}
 
-		hybridMatcher, err := match.NewHybridMatcher(match.HybridMatcherDeps{
-			ExactMatcher: match.NewExactMatcher(),
-			FuzzyMatcher: match.NewFuzzyMatcher(),
-			Logger:       runtimeLogger,
-		})
+		runtimeMatcher, err := buildRuntimeMatcher(runtimeConfig, runtimeLogger)
 		if err != nil {
-			return "", fmt.Errorf("create hybrid matcher: %w", err)
+			return "", fmt.Errorf("build runtime matcher: %w", err)
 		}
 
 		handler, err := command.NewRootHandler(command.RootHandlerDeps{
 			WorktreeLister: gitClient,
-			Matcher:        hybridMatcher,
+			Matcher:        runtimeMatcher,
 		})
 		if err != nil {
 			return "", fmt.Errorf("create root handler: %w", err)
@@ -48,6 +49,7 @@ func buildCLI() (*cobra.Command, error) {
 	}
 
 	rootCommand.PersistentFlags().Bool(debugFlagName, false, "Enable debug logging")
+	rootCommand.PersistentFlags().String(matchStrategyFlagName, string(config.MatchStrategyHybrid), "Match strategy override (exact|hybrid|fuzzy)")
 
 	initCommand, err := newInitCommand(func(cmd *cobra.Command, shellInput string) error {
 		runtimeLogger, err := rt.Logger(cmd)

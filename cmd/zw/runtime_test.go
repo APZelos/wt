@@ -8,6 +8,7 @@ import (
 
 	"github.com/apzelos/zw/internal/config"
 	"github.com/apzelos/zw/internal/logger"
+	"github.com/apzelos/zw/internal/match"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -73,8 +74,71 @@ func Test_Runtime_Logger(t *testing.T) {
 	})
 }
 
+func Test_buildRuntimeMatcher(t *testing.T) {
+	t.Run("should build exact matcher when strategy is exact", func(t *testing.T) {
+		runtimeMatcher, err := buildRuntimeMatcher(
+			config.RuntimeConfig{Matching: config.MatchingConfig{Strategy: config.MatchStrategyExact}},
+			logger.NewNoop(),
+		)
+
+		require.NoError(t, err)
+		assert.IsType(t, &match.ExactMatcher{}, runtimeMatcher)
+	})
+
+	t.Run("should build fuzzy matcher when strategy is fuzzy", func(t *testing.T) {
+		runtimeMatcher, err := buildRuntimeMatcher(
+			config.RuntimeConfig{Matching: config.MatchingConfig{Strategy: config.MatchStrategyFuzzy}},
+			logger.NewNoop(),
+		)
+
+		require.NoError(t, err)
+		assert.IsType(t, &match.FuzzyMatcher{}, runtimeMatcher)
+	})
+
+	t.Run("should build hybrid matcher when strategy is hybrid", func(t *testing.T) {
+		runtimeMatcher, err := buildRuntimeMatcher(
+			config.RuntimeConfig{Matching: config.MatchingConfig{Strategy: config.MatchStrategyHybrid}},
+			logger.NewNoop(),
+		)
+
+		require.NoError(t, err)
+		assert.IsType(t, &match.HybridMatcher{}, runtimeMatcher)
+	})
+
+	t.Run("should return error when hybrid matcher dependencies are invalid", func(t *testing.T) {
+		runtimeMatcher, err := buildRuntimeMatcher(
+			config.RuntimeConfig{Matching: config.MatchingConfig{Strategy: config.MatchStrategyHybrid}},
+			nil,
+		)
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "create hybrid matcher")
+		assert.Nil(t, runtimeMatcher)
+	})
+
+	t.Run("should return error when runtime match strategy is unsupported", func(t *testing.T) {
+		runtimeMatcher, err := buildRuntimeMatcher(
+			config.RuntimeConfig{Matching: config.MatchingConfig{Strategy: config.MatchStrategy("unknown")}},
+			logger.NewNoop(),
+		)
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "unsupported runtime match strategy")
+		assert.Nil(t, runtimeMatcher)
+	})
+}
+
 func Test_Runtime_Config(t *testing.T) {
 	setIsolatedGlobalConfigHome(t)
+
+	t.Run("should default match strategy to hybrid when no source overrides it", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.Equal(t, config.MatchStrategyHybrid, runtimeConfig.Matching.Strategy)
+	})
 
 	t.Run("should apply last layer value when debug flag is not provided", func(t *testing.T) {
 		setWorkingDirectory(t, t.TempDir())
@@ -93,6 +157,20 @@ func Test_Runtime_Config(t *testing.T) {
 		assert.True(t, runtimeConfig.Debug.Enabled)
 	})
 
+	t.Run("should apply last layer value when match strategy flag is not provided", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		rt := newTestRuntime(
+			config.LayerConfig{Matching: config.MatchingLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyExact)}},
+			config.LayerConfig{Matching: config.MatchingLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyFuzzy)}},
+		)
+
+		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.Equal(t, config.MatchStrategyFuzzy, runtimeConfig.Matching.Strategy)
+	})
+
 	t.Run("should enable debug when --debug is provided", func(t *testing.T) {
 		setWorkingDirectory(t, t.TempDir())
 
@@ -102,6 +180,40 @@ func Test_Runtime_Config(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.True(t, runtimeConfig.Debug.Enabled)
+	})
+
+	t.Run("should apply match strategy when --match-strategy is provided", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		rt := newTestRuntime(config.DefaultLayerConfig())
+
+		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t, "--match-strategy", "fuzzy"))
+
+		require.NoError(t, err)
+		assert.Equal(t, config.MatchStrategyFuzzy, runtimeConfig.Matching.Strategy)
+	})
+
+	t.Run("should normalize match strategy input from flags", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		rt := newTestRuntime(config.DefaultLayerConfig())
+
+		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t, "--match-strategy", "HyBrId"))
+
+		require.NoError(t, err)
+		assert.Equal(t, config.MatchStrategyHybrid, runtimeConfig.Matching.Strategy)
+	})
+
+	t.Run("should return error when --match-strategy is invalid", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		rt := newTestRuntime(config.DefaultLayerConfig())
+
+		_, err := rt.Config(newRuntimeConfigCommand(t, "--match-strategy", "unsupported"))
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "match-strategy")
+		assert.ErrorContains(t, err, "supported: exact, hybrid, fuzzy")
 	})
 
 	t.Run("should disable debug when --debug=false overrides lower layer", func(t *testing.T) {
@@ -190,6 +302,21 @@ func Test_Runtime_Config(t *testing.T) {
 		assert.False(t, runtimeConfig.Debug.Enabled)
 	})
 
+	t.Run("should allow match strategy flag to override global and local config values", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		writeLocalConfig(t, repositoryRoot, "[matching]\nstrategy = \"exact\"\n")
+		setWorkingDirectory(t, repositoryRoot)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		writeGlobalConfig(t, globalConfigHome, "[matching]\nstrategy = \"fuzzy\"\n")
+
+		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t, "--match-strategy", "hybrid"))
+
+		require.NoError(t, err)
+		assert.Equal(t, config.MatchStrategyHybrid, runtimeConfig.Matching.Strategy)
+	})
+
 	t.Run("should load global config from HOME when XDG config home is not set", func(t *testing.T) {
 		outsideRepositoryDirectory := t.TempDir()
 		setWorkingDirectory(t, outsideRepositoryDirectory)
@@ -244,6 +371,19 @@ func Test_Runtime_Config(t *testing.T) {
 		assert.ErrorContains(t, err, localConfigPath)
 	})
 
+	t.Run("should return error with path when local match strategy is invalid", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		localConfigPath := filepath.Join(repositoryRoot, localConfigFileName)
+		require.NoError(t, os.WriteFile(localConfigPath, []byte("[matching]\nstrategy = \"unknown\"\n"), 0o644))
+		setWorkingDirectory(t, repositoryRoot)
+
+		_, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, localConfigPath)
+		assert.ErrorContains(t, err, "invalid match strategy")
+	})
+
 	t.Run("should return error with path when global config file is malformed", func(t *testing.T) {
 		outsideRepositoryDirectory := t.TempDir()
 		setWorkingDirectory(t, outsideRepositoryDirectory)
@@ -256,6 +396,21 @@ func Test_Runtime_Config(t *testing.T) {
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, globalConfigPath)
+	})
+
+	t.Run("should return error with path when global match strategy is invalid", func(t *testing.T) {
+		outsideRepositoryDirectory := t.TempDir()
+		setWorkingDirectory(t, outsideRepositoryDirectory)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		globalConfigPath := writeGlobalConfig(t, globalConfigHome, "[matching]\nstrategy = \"unknown\"\n")
+
+		_, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, globalConfigPath)
+		assert.ErrorContains(t, err, "invalid match strategy")
 	})
 
 	t.Run("should skip local config source when command runs outside repository", func(t *testing.T) {
@@ -311,6 +466,7 @@ func newRuntimeConfigCommand(t *testing.T, args ...string) *cobra.Command {
 
 	cmd := &cobra.Command{Use: "zw"}
 	cmd.Flags().Bool(debugFlagName, false, "Enable debug logging")
+	cmd.Flags().String(matchStrategyFlagName, string(config.MatchStrategyHybrid), "Match strategy override (exact|hybrid|fuzzy)")
 
 	err := cmd.Flags().Parse(args)
 	require.NoError(t, err)

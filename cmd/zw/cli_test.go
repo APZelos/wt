@@ -22,6 +22,16 @@ func Test_BuildCLI(t *testing.T) {
 		assert.Equal(t, "bool", debugFlag.Value.Type())
 	})
 
+	t.Run("should register match strategy persistent flag on root command", func(t *testing.T) {
+		cmd, err := buildCLI()
+
+		require.NoError(t, err)
+
+		strategyFlag := cmd.PersistentFlags().Lookup(matchStrategyFlagName)
+		require.NotNil(t, strategyFlag)
+		assert.Equal(t, "string", strategyFlag.Value.Type())
+	})
+
 	t.Run("should include init, version, and config subcommands when cli is built", func(t *testing.T) {
 		cmd, err := buildCLI()
 
@@ -67,7 +77,7 @@ func Test_BuildCLI(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd, "config")
 
 		require.NoError(t, err)
-		assert.Equal(t, "[debug]\nenabled = false\n", stdout)
+		assert.Equal(t, "[debug]\nenabled = false\n\n[matching]\nstrategy = 'hybrid'\n", stdout)
 		assert.Empty(t, stderr)
 	})
 
@@ -82,7 +92,7 @@ func Test_BuildCLI(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd, "--debug", "config")
 
 		require.NoError(t, err)
-		assert.Equal(t, "[debug]\nenabled = true\n", stdout)
+		assert.Equal(t, "[debug]\nenabled = true\n\n[matching]\nstrategy = 'hybrid'\n", stdout)
 		assert.Empty(t, stderr)
 	})
 
@@ -113,6 +123,70 @@ func Test_BuildCLI(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, expectedWorktreePath+"\n", stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should disable fuzzy fallback when --match-strategy exact is provided", func(t *testing.T) {
+		primaryWorktreeDirectory, _ := createLinkedWorktreeLayout(t)
+		setWorkingDirectory(t, primaryWorktreeDirectory)
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "--match-strategy", "exact", "ma")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "no worktree matches query \"ma\"")
+		assert.Empty(t, stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should allow fuzzy-only matching when --match-strategy fuzzy is provided", func(t *testing.T) {
+		primaryWorktreeDirectory, _ := createLinkedWorktreeLayout(t)
+		setWorkingDirectory(t, primaryWorktreeDirectory)
+		expectedWorktreePath := mustResolvePath(t, primaryWorktreeDirectory)
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "--match-strategy", "fuzzy", "ma")
+
+		require.NoError(t, err)
+		assert.Equal(t, expectedWorktreePath+"\n", stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should allow match strategy flag to override local and global config values", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		writeLocalConfig(t, repositoryRoot, "[matching]\nstrategy = \"exact\"\n")
+		setWorkingDirectory(t, repositoryRoot)
+		expectedWorktreePath := mustResolvePath(t, repositoryRoot)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		writeGlobalConfig(t, globalConfigHome, "[matching]\nstrategy = \"fuzzy\"\n")
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "--match-strategy", "hybrid", "ma")
+
+		require.NoError(t, err)
+		assert.Equal(t, expectedWorktreePath+"\n", stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should fail command execution when match strategy flag value is invalid", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "--match-strategy", "unknown", "version")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "invalid match strategy")
+		assert.Empty(t, stdout)
 		assert.Empty(t, stderr)
 	})
 

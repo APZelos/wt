@@ -17,5 +17,10 @@ func ParseLayerConfigTOML(data []byte) (LayerConfig, error) {
 		return LayerConfig{}, fmt.Errorf("decode TOML layer config: %w", err)
 	}
 
-	return layerConfig, nil
+	normalizedLayerConfig, err := normalizeLayerConfig(layerConfig)
+	if err != nil {
+		return LayerConfig{}, fmt.Errorf("normalize TOML layer config: %w", err)
+	}
+
+	return normalizedLayerConfig, nil
 }

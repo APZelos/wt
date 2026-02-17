@@ -9,24 +9,30 @@ import (
 )
 
 func Test_RenderRuntimeConfigTOML(t *testing.T) {
-	t.Run("should render debug section with disabled state", func(t *testing.T) {
+	t.Run("should render debug and matching sections with defaults", func(t *testing.T) {
 		output, err := config.RenderRuntimeConfigTOML(config.RuntimeConfig{})
 
 		require.NoError(t, err)
-		assert.Equal(t, "[debug]\nenabled = false\n", output)
+		assert.Equal(t, "[debug]\nenabled = false\n\n[matching]\nstrategy = 'hybrid'\n", output)
 	})
 
-	t.Run("should render debug section with enabled state", func(t *testing.T) {
-		runtimeConfig := config.RuntimeConfig{Debug: config.DebugConfig{Enabled: true}}
+	t.Run("should render debug and matching sections with configured values", func(t *testing.T) {
+		runtimeConfig := config.RuntimeConfig{
+			Debug:    config.DebugConfig{Enabled: true},
+			Matching: config.MatchingConfig{Strategy: config.MatchStrategyExact},
+		}
 
 		output, err := config.RenderRuntimeConfigTOML(runtimeConfig)
 
 		require.NoError(t, err)
-		assert.Equal(t, "[debug]\nenabled = true\n", output)
+		assert.Equal(t, "[debug]\nenabled = true\n\n[matching]\nstrategy = 'exact'\n", output)
 	})
 
 	t.Run("should return deterministic output across calls", func(t *testing.T) {
-		runtimeConfig := config.RuntimeConfig{Debug: config.DebugConfig{Enabled: true}}
+		runtimeConfig := config.RuntimeConfig{
+			Debug:    config.DebugConfig{Enabled: true},
+			Matching: config.MatchingConfig{Strategy: config.MatchStrategyExact},
+		}
 
 		firstOutput, firstErr := config.RenderRuntimeConfigTOML(runtimeConfig)
 		secondOutput, secondErr := config.RenderRuntimeConfigTOML(runtimeConfig)
