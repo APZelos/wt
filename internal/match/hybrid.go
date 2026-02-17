@@ -3,6 +3,7 @@ package match
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/apzelos/zw"
 )
@@ -12,38 +13,32 @@ type Matcher interface {
 }
 
 type HybridMatcher struct {
-	exactMatcher Matcher
-	fuzzyMatcher Matcher
-	logger       zw.Logger
+	matchers []Matcher
+	logger   zw.Logger
 }
 
 type HybridMatcherDeps struct {
-	ExactMatcher Matcher
-	FuzzyMatcher Matcher
-	Logger       zw.Logger
+	Matchers []Matcher
+	Logger   zw.Logger
 }
 
 func NewHybridMatcher(deps HybridMatcherDeps) (*HybridMatcher, error) {
-	if deps.ExactMatcher == nil {
-		return nil, errors.New("exact matcher is required")
+	matcher := &HybridMatcher{
+		matchers: append([]Matcher(nil), deps.Matchers...),
+		logger:   deps.Logger,
+	}
+	if err := matcher.validate(); err != nil {
+		return nil, err
 	}
 
-	if deps.FuzzyMatcher == nil {
-		return nil, errors.New("fuzzy matcher is required")
-	}
-
-	if deps.Logger == nil {
-		return nil, errors.New("logger is required")
-	}
-
-	return &HybridMatcher{
-		exactMatcher: deps.ExactMatcher,
-		fuzzyMatcher: deps.FuzzyMatcher,
-		logger:       deps.Logger,
-	}, nil
+	return matcher, nil
 }
 
 func (matcher *HybridMatcher) Match(ctx context.Context, candidates []zw.Candidate, query string) ([]zw.Candidate, error) {
+	if err := matcher.validate(); err != nil {
+		return nil, err
+	}
+
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -53,22 +48,43 @@ func (matcher *HybridMatcher) Match(ctx context.Context, candidates []zw.Candida
 		return nil, nil
 	}
 
-	exactMatches, err := matcher.exactMatcher.Match(ctx, candidates, query)
-	if err != nil {
-		return nil, err
+	for matcherIndex, candidateMatcher := range matcher.matchers {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+
+		matches, err := candidateMatcher.Match(ctx, candidates, query)
+		if err != nil {
+			return nil, err
+		}
+
+		if len(matches) == 0 {
+			continue
+		}
+
+		matcher.logger.Debug("matcher decision: strategy=hybrid selected_matcher=%d attempted=%d normalized_query=%q candidates=%d matches=%d", matcherIndex, matcherIndex+1, query, len(candidates), len(matches))
+		return matches, nil
 	}
 
-	if len(exactMatches) > 0 {
-		matcher.logger.Debug("matcher decision: strategy=hybrid path=exact normalized_query=%q candidates=%d matches=%d", query, len(candidates), len(exactMatches))
-		return exactMatches, nil
+	matcher.logger.Debug("matcher decision: strategy=hybrid selected_matcher=none attempted=%d normalized_query=%q candidates=%d matches=0 reason=no_match", len(matcher.matchers), query, len(candidates))
+
+	return nil, nil
+}
+
+func (matcher *HybridMatcher) validate() error {
+	if matcher == nil || matcher.logger == nil {
+		return errors.New("logger is required")
 	}
 
-	fuzzyMatches, err := matcher.fuzzyMatcher.Match(ctx, candidates, query)
-	if err != nil {
-		return nil, err
+	if len(matcher.matchers) == 0 {
+		return errors.New("at least one matcher is required")
 	}
 
-	matcher.logger.Debug("matcher decision: strategy=hybrid path=exact->fuzzy normalized_query=%q candidates=%d matches=%d", query, len(candidates), len(fuzzyMatches))
+	for matcherIndex, candidateMatcher := range matcher.matchers {
+		if candidateMatcher == nil {
+			return fmt.Errorf("matcher at index %d is required", matcherIndex)
+		}
+	}
 
-	return fuzzyMatches, nil
+	return nil
 }

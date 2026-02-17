@@ -98,14 +98,33 @@ func buildRuntimeMatcher(runtimeConfig config.RuntimeConfig, runtimeLogger zw.Lo
 
 	switch strategy {
 	case config.MatchStrategyExact:
-		return match.NewExactMatcher(), nil
+		exactMatcher, err := match.NewExactMatcher(match.ExactMatcherDeps{Logger: runtimeLogger})
+		if err != nil {
+			return nil, fmt.Errorf("create exact matcher: %w", err)
+		}
+
+		return exactMatcher, nil
 	case config.MatchStrategyFuzzy:
-		return match.NewFuzzyMatcher(), nil
+		fuzzyMatcher, err := match.NewFuzzyMatcher(match.FuzzyMatcherDeps{Logger: runtimeLogger})
+		if err != nil {
+			return nil, fmt.Errorf("create fuzzy matcher: %w", err)
+		}
+
+		return fuzzyMatcher, nil
 	case config.MatchStrategyHybrid:
+		exactMatcher, err := match.NewExactMatcher(match.ExactMatcherDeps{Logger: runtimeLogger})
+		if err != nil {
+			return nil, fmt.Errorf("create exact matcher: %w", err)
+		}
+
+		fuzzyMatcher, err := match.NewFuzzyMatcher(match.FuzzyMatcherDeps{Logger: runtimeLogger})
+		if err != nil {
+			return nil, fmt.Errorf("create fuzzy matcher: %w", err)
+		}
+
 		hybridMatcher, err := match.NewHybridMatcher(match.HybridMatcherDeps{
-			ExactMatcher: match.NewExactMatcher(),
-			FuzzyMatcher: match.NewFuzzyMatcher(),
-			Logger:       runtimeLogger,
+			Matchers: []match.Matcher{exactMatcher, fuzzyMatcher},
+			Logger:   runtimeLogger,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("create hybrid matcher: %w", err)

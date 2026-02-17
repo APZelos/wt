@@ -84,7 +84,7 @@ func Test_RootHandler(t *testing.T) {
 					},
 				}},
 			},
-			Matcher: match.NewExactMatcher(),
+			Matcher: mustNewExactMatcher(t),
 		})
 
 		target, err := handler.Handle(t.Context(), "my-feature")
@@ -110,7 +110,7 @@ func Test_RootHandler(t *testing.T) {
 					},
 				},
 			},
-			Matcher: match.NewExactMatcher(),
+			Matcher: mustNewExactMatcher(t),
 		})
 
 		target, err := handler.Handle(t.Context(), "my-feature")
@@ -142,7 +142,7 @@ func Test_RootHandler(t *testing.T) {
 					},
 				},
 			},
-			Matcher: match.NewExactMatcher(),
+			Matcher: mustNewExactMatcher(t),
 		})
 
 		target, err := handler.Handle(t.Context(), "  my-feature  ")
@@ -256,12 +256,32 @@ func mustNewRootHandler(t *testing.T, deps command.RootHandlerDeps) *command.Roo
 func mustNewHybridMatcher(t *testing.T) *match.HybridMatcher {
 	t.Helper()
 
+	exactMatcher := mustNewExactMatcher(t)
+	fuzzyMatcher := mustNewFuzzyMatcher(t)
+
 	hybridMatcher, err := match.NewHybridMatcher(match.HybridMatcherDeps{
-		ExactMatcher: match.NewExactMatcher(),
-		FuzzyMatcher: match.NewFuzzyMatcher(),
-		Logger:       logger.NewNoop(),
+		Matchers: []match.Matcher{exactMatcher, fuzzyMatcher},
+		Logger:   logger.NewNoop(),
 	})
 	require.NoError(t, err)
 
 	return hybridMatcher
+}
+
+func mustNewExactMatcher(t *testing.T) *match.ExactMatcher {
+	t.Helper()
+
+	exactMatcher, err := match.NewExactMatcher(match.ExactMatcherDeps{Logger: logger.NewNoop()})
+	require.NoError(t, err)
+
+	return exactMatcher
+}
+
+func mustNewFuzzyMatcher(t *testing.T) *match.FuzzyMatcher {
+	t.Helper()
+
+	fuzzyMatcher, err := match.NewFuzzyMatcher(match.FuzzyMatcherDeps{Logger: logger.NewNoop()})
+	require.NoError(t, err)
+
+	return fuzzyMatcher
 }

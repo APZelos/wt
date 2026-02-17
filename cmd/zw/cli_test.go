@@ -245,7 +245,8 @@ func Test_BuildCLI(t *testing.T) {
 		debugLogPath := filepath.Join(stateHome, "zw", "debug.log")
 		debugLogContent, err := os.ReadFile(debugLogPath)
 		require.NoError(t, err)
-		assert.Contains(t, string(debugLogContent), "matcher decision: strategy=hybrid path=exact->fuzzy")
+		assert.Contains(t, string(debugLogContent), "matcher decision: strategy=hybrid selected_matcher=1 attempted=2")
+		assert.Contains(t, string(debugLogContent), "matcher decision: strategy=fuzzy")
 		assert.Contains(t, string(debugLogContent), "normalized_query=\"ma\"")
 	})
 

@@ -6,12 +6,22 @@ import (
 	"time"
 
 	"github.com/apzelos/zw"
+	"github.com/apzelos/zw/internal/logger"
 	"github.com/apzelos/zw/internal/match"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_ExactMatcher_Match(t *testing.T) {
-	matcher := match.ExactMatcher{}
+	t.Run("should return constructor error when logger dependency is missing", func(t *testing.T) {
+		exactMatcher, err := match.NewExactMatcher(match.ExactMatcherDeps{})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "logger is required")
+		assert.Nil(t, exactMatcher)
+	})
+
+	matcher := mustNewExactMatcher(t)
 
 	cloneCandidates := func(candidates []zw.Candidate) []zw.Candidate {
 		if candidates == nil {
@@ -243,4 +253,13 @@ func Test_ExactMatcher_Match(t *testing.T) {
 			assert.Nil(t, got)
 		})
 	}
+}
+
+func mustNewExactMatcher(t *testing.T) *match.ExactMatcher {
+	t.Helper()
+
+	exactMatcher, err := match.NewExactMatcher(match.ExactMatcherDeps{Logger: logger.NewNoop()})
+	require.NoError(t, err)
+
+	return exactMatcher
 }

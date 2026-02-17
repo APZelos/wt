@@ -6,12 +6,22 @@ import (
 	"time"
 
 	"github.com/apzelos/zw"
+	"github.com/apzelos/zw/internal/logger"
 	"github.com/apzelos/zw/internal/match"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_FuzzyMatcher_Match(t *testing.T) {
-	matcher := match.FuzzyMatcher{}
+	t.Run("should return constructor error when logger dependency is missing", func(t *testing.T) {
+		fuzzyMatcher, err := match.NewFuzzyMatcher(match.FuzzyMatcherDeps{})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "logger is required")
+		assert.Nil(t, fuzzyMatcher)
+	})
+
+	matcher := mustNewFuzzyMatcher(t)
 
 	cloneCandidates := func(candidates []zw.Candidate) []zw.Candidate {
 		if candidates == nil {
@@ -238,4 +248,13 @@ func Test_FuzzyMatcher_Match(t *testing.T) {
 			assert.Nil(t, got)
 		})
 	}
+}
+
+func mustNewFuzzyMatcher(t *testing.T) *match.FuzzyMatcher {
+	t.Helper()
+
+	fuzzyMatcher, err := match.NewFuzzyMatcher(match.FuzzyMatcherDeps{Logger: logger.NewNoop()})
+	require.NoError(t, err)
+
+	return fuzzyMatcher
 }

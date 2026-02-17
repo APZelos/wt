@@ -13,32 +13,30 @@ import (
 )
 
 func Test_HybridMatcher_Match(t *testing.T) {
-	t.Run("should return constructor error when exact matcher dependency is missing", func(t *testing.T) {
+	t.Run("should return constructor error when matcher dependencies are missing", func(t *testing.T) {
 		hybridMatcher, err := match.NewHybridMatcher(match.HybridMatcherDeps{
-			FuzzyMatcher: &stubCandidateMatcher{},
-			Logger:       &captureLogger{},
+			Logger: &captureLogger{},
 		})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "exact matcher is required")
+		assert.ErrorContains(t, err, "at least one matcher is required")
 		assert.Nil(t, hybridMatcher)
 	})
 
-	t.Run("should return constructor error when fuzzy matcher dependency is missing", func(t *testing.T) {
+	t.Run("should return constructor error when a matcher dependency is nil", func(t *testing.T) {
 		hybridMatcher, err := match.NewHybridMatcher(match.HybridMatcherDeps{
-			ExactMatcher: &stubCandidateMatcher{},
-			Logger:       &captureLogger{},
+			Matchers: []match.Matcher{&stubCandidateMatcher{}, nil},
+			Logger:   &captureLogger{},
 		})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "fuzzy matcher is required")
+		assert.ErrorContains(t, err, "matcher at index 1 is required")
 		assert.Nil(t, hybridMatcher)
 	})
 
 	t.Run("should return constructor error when logger dependency is missing", func(t *testing.T) {
 		hybridMatcher, err := match.NewHybridMatcher(match.HybridMatcherDeps{
-			ExactMatcher: &stubCandidateMatcher{},
-			FuzzyMatcher: &stubCandidateMatcher{},
+			Matchers: []match.Matcher{&stubCandidateMatcher{}},
 		})
 
 		require.Error(t, err)
@@ -47,13 +45,12 @@ func Test_HybridMatcher_Match(t *testing.T) {
 	})
 
 	t.Run("should return context canceled when context is canceled before matching", func(t *testing.T) {
-		exactMatcher := &stubCandidateMatcher{}
-		fuzzyMatcher := &stubCandidateMatcher{}
+		firstMatcher := &stubCandidateMatcher{}
+		secondMatcher := &stubCandidateMatcher{}
 
 		hybridMatcher := mustNewHybridMatcher(t, match.HybridMatcherDeps{
-			ExactMatcher: exactMatcher,
-			FuzzyMatcher: fuzzyMatcher,
-			Logger:       &captureLogger{},
+			Matchers: []match.Matcher{firstMatcher, secondMatcher},
+			Logger:   &captureLogger{},
 		})
 
 		ctx, cancel := context.WithCancel(context.Background())
@@ -64,42 +61,40 @@ func Test_HybridMatcher_Match(t *testing.T) {
 		require.Error(t, err)
 		assert.ErrorIs(t, err, context.Canceled)
 		assert.Nil(t, matches)
-		assert.Equal(t, 0, exactMatcher.callCount)
-		assert.Equal(t, 0, fuzzyMatcher.callCount)
+		assert.Equal(t, 0, firstMatcher.callCount)
+		assert.Equal(t, 0, secondMatcher.callCount)
 	})
 
 	t.Run("should return nil when query input is empty", func(t *testing.T) {
-		exactMatcher := &stubCandidateMatcher{}
-		fuzzyMatcher := &stubCandidateMatcher{}
+		firstMatcher := &stubCandidateMatcher{}
+		secondMatcher := &stubCandidateMatcher{}
 		capturedLogs := &captureLogger{}
 
 		hybridMatcher := mustNewHybridMatcher(t, match.HybridMatcherDeps{
-			ExactMatcher: exactMatcher,
-			FuzzyMatcher: fuzzyMatcher,
-			Logger:       capturedLogs,
+			Matchers: []match.Matcher{firstMatcher, secondMatcher},
+			Logger:   capturedLogs,
 		})
 
 		matches, err := hybridMatcher.Match(context.Background(), []zw.Candidate{{Display: "main"}}, "")
 
 		require.NoError(t, err)
 		assert.Nil(t, matches)
-		assert.Equal(t, 0, exactMatcher.callCount)
-		assert.Equal(t, 0, fuzzyMatcher.callCount)
+		assert.Equal(t, 0, firstMatcher.callCount)
+		assert.Equal(t, 0, secondMatcher.callCount)
 		require.Len(t, capturedLogs.debugMessages, 1)
 		assert.Contains(t, capturedLogs.debugMessages[0], "path=none")
 		assert.Contains(t, capturedLogs.debugMessages[0], "reason=empty_query")
 	})
 
-	t.Run("should return exact matches and avoid fuzzy fallback when exact returns at least one match", func(t *testing.T) {
-		exactMatches := []zw.Candidate{{Display: "main", Target: "/Users/me/src/main", Terms: []zw.MatchTerm{{Value: "main", Source: zw.MatchTermSourceBranch}}}}
-		exactMatcher := &stubCandidateMatcher{matches: exactMatches}
-		fuzzyMatcher := &stubCandidateMatcher{matches: []zw.Candidate{{Display: "main-fuzzy", Target: "/Users/me/src/main-fuzzy"}}}
+	t.Run("should return first matcher results and avoid fallbacks when first matcher returns at least one match", func(t *testing.T) {
+		firstMatcherMatches := []zw.Candidate{{Display: "main", Target: "/Users/me/src/main", Terms: []zw.MatchTerm{{Value: "main", Source: zw.MatchTermSourceBranch}}}}
+		firstMatcher := &stubCandidateMatcher{matches: firstMatcherMatches}
+		secondMatcher := &stubCandidateMatcher{matches: []zw.Candidate{{Display: "main-fuzzy", Target: "/Users/me/src/main-fuzzy"}}}
 		capturedLogs := &captureLogger{}
 
 		hybridMatcher := mustNewHybridMatcher(t, match.HybridMatcherDeps{
-			ExactMatcher: exactMatcher,
-			FuzzyMatcher: fuzzyMatcher,
-			Logger:       capturedLogs,
+			Matchers: []match.Matcher{firstMatcher, secondMatcher},
+			Logger:   capturedLogs,
 		})
 
 		candidates := []zw.Candidate{
@@ -110,26 +105,26 @@ func Test_HybridMatcher_Match(t *testing.T) {
 		matches, err := hybridMatcher.Match(context.Background(), candidates, "main")
 
 		require.NoError(t, err)
-		assert.Equal(t, exactMatches, matches)
-		assert.Equal(t, 1, exactMatcher.callCount)
-		assert.Equal(t, 0, fuzzyMatcher.callCount)
+		assert.Equal(t, firstMatcherMatches, matches)
+		assert.Equal(t, 1, firstMatcher.callCount)
+		assert.Equal(t, 0, secondMatcher.callCount)
 		require.Len(t, capturedLogs.debugMessages, 1)
-		assert.Contains(t, capturedLogs.debugMessages[0], "path=exact")
+		assert.Contains(t, capturedLogs.debugMessages[0], "selected_matcher=0")
+		assert.Contains(t, capturedLogs.debugMessages[0], "attempted=1")
 		assert.Contains(t, capturedLogs.debugMessages[0], "normalized_query=\"main\"")
 		assert.Contains(t, capturedLogs.debugMessages[0], "candidates=2")
 		assert.Contains(t, capturedLogs.debugMessages[0], "matches=1")
 	})
 
-	t.Run("should run fuzzy fallback when exact returns no matches", func(t *testing.T) {
-		exactMatcher := &stubCandidateMatcher{}
-		fuzzyMatches := []zw.Candidate{{Display: "my-feature", Target: "/Users/me/src/my-feature", Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}}}
-		fuzzyMatcher := &stubCandidateMatcher{matches: fuzzyMatches}
+	t.Run("should run fallback matchers when earlier matchers return no matches", func(t *testing.T) {
+		firstMatcher := &stubCandidateMatcher{}
+		secondMatcherMatches := []zw.Candidate{{Display: "my-feature", Target: "/Users/me/src/my-feature", Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}}}
+		secondMatcher := &stubCandidateMatcher{matches: secondMatcherMatches}
 		capturedLogs := &captureLogger{}
 
 		hybridMatcher := mustNewHybridMatcher(t, match.HybridMatcherDeps{
-			ExactMatcher: exactMatcher,
-			FuzzyMatcher: fuzzyMatcher,
-			Logger:       capturedLogs,
+			Matchers: []match.Matcher{firstMatcher, secondMatcher},
+			Logger:   capturedLogs,
 		})
 
 		matches, err := hybridMatcher.Match(context.Background(), []zw.Candidate{
@@ -138,25 +133,47 @@ func Test_HybridMatcher_Match(t *testing.T) {
 		}, "myf")
 
 		require.NoError(t, err)
-		assert.Equal(t, fuzzyMatches, matches)
-		assert.Equal(t, 1, exactMatcher.callCount)
-		assert.Equal(t, 1, fuzzyMatcher.callCount)
+		assert.Equal(t, secondMatcherMatches, matches)
+		assert.Equal(t, 1, firstMatcher.callCount)
+		assert.Equal(t, 1, secondMatcher.callCount)
 		require.Len(t, capturedLogs.debugMessages, 1)
-		assert.Contains(t, capturedLogs.debugMessages[0], "path=exact->fuzzy")
+		assert.Contains(t, capturedLogs.debugMessages[0], "selected_matcher=1")
+		assert.Contains(t, capturedLogs.debugMessages[0], "attempted=2")
 		assert.Contains(t, capturedLogs.debugMessages[0], "normalized_query=\"myf\"")
 		assert.Contains(t, capturedLogs.debugMessages[0], "candidates=2")
 		assert.Contains(t, capturedLogs.debugMessages[0], "matches=1")
 	})
 
-	t.Run("should return exact matcher errors", func(t *testing.T) {
-		expectedError := errors.New("exact matcher failed")
-		exactMatcher := &stubCandidateMatcher{err: expectedError}
-		fuzzyMatcher := &stubCandidateMatcher{}
+	t.Run("should return nil when all configured matchers return no matches", func(t *testing.T) {
+		firstMatcher := &stubCandidateMatcher{}
+		secondMatcher := &stubCandidateMatcher{}
+		capturedLogs := &captureLogger{}
 
 		hybridMatcher := mustNewHybridMatcher(t, match.HybridMatcherDeps{
-			ExactMatcher: exactMatcher,
-			FuzzyMatcher: fuzzyMatcher,
-			Logger:       &captureLogger{},
+			Matchers: []match.Matcher{firstMatcher, secondMatcher},
+			Logger:   capturedLogs,
+		})
+
+		matches, err := hybridMatcher.Match(context.Background(), []zw.Candidate{{Display: "main"}}, "feature")
+
+		require.NoError(t, err)
+		assert.Nil(t, matches)
+		assert.Equal(t, 1, firstMatcher.callCount)
+		assert.Equal(t, 1, secondMatcher.callCount)
+		require.Len(t, capturedLogs.debugMessages, 1)
+		assert.Contains(t, capturedLogs.debugMessages[0], "selected_matcher=none")
+		assert.Contains(t, capturedLogs.debugMessages[0], "attempted=2")
+		assert.Contains(t, capturedLogs.debugMessages[0], "reason=no_match")
+	})
+
+	t.Run("should return first matcher errors", func(t *testing.T) {
+		expectedError := errors.New("first matcher failed")
+		firstMatcher := &stubCandidateMatcher{err: expectedError}
+		secondMatcher := &stubCandidateMatcher{}
+
+		hybridMatcher := mustNewHybridMatcher(t, match.HybridMatcherDeps{
+			Matchers: []match.Matcher{firstMatcher, secondMatcher},
+			Logger:   &captureLogger{},
 		})
 
 		matches, err := hybridMatcher.Match(context.Background(), []zw.Candidate{{Display: "main"}}, "main")
@@ -164,19 +181,18 @@ func Test_HybridMatcher_Match(t *testing.T) {
 		require.Error(t, err)
 		assert.ErrorIs(t, err, expectedError)
 		assert.Nil(t, matches)
-		assert.Equal(t, 1, exactMatcher.callCount)
-		assert.Equal(t, 0, fuzzyMatcher.callCount)
+		assert.Equal(t, 1, firstMatcher.callCount)
+		assert.Equal(t, 0, secondMatcher.callCount)
 	})
 
-	t.Run("should return fuzzy matcher errors after exact miss", func(t *testing.T) {
-		expectedError := errors.New("fuzzy matcher failed")
-		exactMatcher := &stubCandidateMatcher{}
-		fuzzyMatcher := &stubCandidateMatcher{err: expectedError}
+	t.Run("should return fallback matcher errors after previous matcher misses", func(t *testing.T) {
+		expectedError := errors.New("fallback matcher failed")
+		firstMatcher := &stubCandidateMatcher{}
+		secondMatcher := &stubCandidateMatcher{err: expectedError}
 
 		hybridMatcher := mustNewHybridMatcher(t, match.HybridMatcherDeps{
-			ExactMatcher: exactMatcher,
-			FuzzyMatcher: fuzzyMatcher,
-			Logger:       &captureLogger{},
+			Matchers: []match.Matcher{firstMatcher, secondMatcher},
+			Logger:   &captureLogger{},
 		})
 
 		matches, err := hybridMatcher.Match(context.Background(), []zw.Candidate{{Display: "main"}}, "ma")
@@ -184,8 +200,8 @@ func Test_HybridMatcher_Match(t *testing.T) {
 		require.Error(t, err)
 		assert.ErrorIs(t, err, expectedError)
 		assert.Nil(t, matches)
-		assert.Equal(t, 1, exactMatcher.callCount)
-		assert.Equal(t, 1, fuzzyMatcher.callCount)
+		assert.Equal(t, 1, firstMatcher.callCount)
+		assert.Equal(t, 1, secondMatcher.callCount)
 	})
 }
 

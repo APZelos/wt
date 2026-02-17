@@ -105,6 +105,28 @@ func Test_buildRuntimeMatcher(t *testing.T) {
 		assert.IsType(t, &match.HybridMatcher{}, runtimeMatcher)
 	})
 
+	t.Run("should return error when exact matcher dependencies are invalid", func(t *testing.T) {
+		runtimeMatcher, err := buildRuntimeMatcher(
+			config.RuntimeConfig{Match: config.MatchConfig{Strategy: config.MatchStrategyExact}},
+			nil,
+		)
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "create exact matcher")
+		assert.Nil(t, runtimeMatcher)
+	})
+
+	t.Run("should return error when fuzzy matcher dependencies are invalid", func(t *testing.T) {
+		runtimeMatcher, err := buildRuntimeMatcher(
+			config.RuntimeConfig{Match: config.MatchConfig{Strategy: config.MatchStrategyFuzzy}},
+			nil,
+		)
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "create fuzzy matcher")
+		assert.Nil(t, runtimeMatcher)
+	})
+
 	t.Run("should return error when hybrid matcher dependencies are invalid", func(t *testing.T) {
 		runtimeMatcher, err := buildRuntimeMatcher(
 			config.RuntimeConfig{Match: config.MatchConfig{Strategy: config.MatchStrategyHybrid}},
@@ -112,7 +134,7 @@ func Test_buildRuntimeMatcher(t *testing.T) {
 		)
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "create hybrid matcher")
+		assert.ErrorContains(t, err, "create exact matcher")
 		assert.Nil(t, runtimeMatcher)
 	})
 
