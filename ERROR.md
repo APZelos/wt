@@ -74,6 +74,64 @@ if err != nil {
 
 Flat checks reduce branching and improve scanability without changing behavior.
 
+## Context cancellation and deadlines
+
+Treat cancellation as expected control flow, not exceptional failure.
+
+### Rules
+
+1. Context-aware functions must accept `ctx context.Context` as the first parameter.
+2. Do not create `context.Background()` in internal/domain paths.
+   - Allowed only at composition boundaries when no caller context exists.
+3. For non-trivial work, check cancellation at function entry:
+
+```go
+if err := ctx.Err(); err != nil {
+    return nil, err
+}
+```
+
+4. Preserve cancellation identity:
+   - return `ctx.Err()` directly, or wrap with `%w`
+   - use `errors.Is(err, context.Canceled)` and
+     `errors.Is(err, context.DeadlineExceeded)`
+   - never use string matching for cancellation checks
+
+### What "potentially large loops" means
+
+A loop is potentially large when any of the following is true:
+
+- iteration count scales with external input (arguments, files, git output,
+  repository size, network data)
+- per-iteration work is non-trivial (matching, parsing, allocations, regex,
+  subprocess calls)
+- the loop is nested and at least one dimension is unbounded
+
+### Cancellation checks inside loops
+
+- always check cancellation at function entry
+- in potentially large loops, check at least once per outer iteration
+- in nested loops, add inner-loop checks when inner work is non-trivial
+- use "every N iterations" checks only for proven hot paths and document why
+
+### Tradeoffs and guardrails
+
+Loop cancellation checks can introduce overhead and clutter if overused.
+Cancellation can also mask a more informative underlying error when both happen
+around the same time.
+
+Guardrails:
+
+- keep checks at clear boundaries (entry + outer loop by default)
+- optimize check frequency only with evidence (benchmarks/profiles)
+- design side effects to be safe under partial progress
+
+### CLI behavior
+
+- treat `context.Canceled` as expected user control flow
+- at CLI top-level, prefer exiting with status code `130` without noisy stderr
+- keep `context.DeadlineExceeded` messages concise and actionable
+
 ## Optional source pattern
 
 For optional inputs (like local/global config files):
