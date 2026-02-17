@@ -120,6 +120,38 @@ func Test_RootHandler(t *testing.T) {
 		assert.Empty(t, target)
 	})
 
+	t.Run("should return highest scored match when multiple matches have a unique best score", func(t *testing.T) {
+		handler := mustNewRootHandler(t, command.RootHandlerDeps{
+			WorktreeLister: &stubWorktreeLister{},
+			Matcher: &stubMatcher{matches: []zw.Candidate{
+				{Display: "my-feature", Target: "/Users/me/src/zw-my-feature", Score: 35},
+				{Display: "my-feature-v2", Target: "/Users/me/src/zw-my-feature-v2", Score: 21},
+			}},
+		})
+
+		target, err := handler.Handle(t.Context(), "myf")
+
+		require.NoError(t, err)
+		assert.Equal(t, "/Users/me/src/zw-my-feature", target)
+	})
+
+	t.Run("should return clear error when multiple matches share the highest score", func(t *testing.T) {
+		handler := mustNewRootHandler(t, command.RootHandlerDeps{
+			WorktreeLister: &stubWorktreeLister{},
+			Matcher: &stubMatcher{matches: []zw.Candidate{
+				{Display: "my-feature-a", Target: "/Users/me/src/zw-my-feature-a", Score: 42},
+				{Display: "my-feature-b", Target: "/Users/me/src/zw-my-feature-b", Score: 42},
+				{Display: "my-feature-c", Target: "/Users/me/src/zw-my-feature-c", Score: 7},
+			}},
+		})
+
+		target, err := handler.Handle(t.Context(), "myf")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, `multiple worktrees match query "myf"`)
+		assert.Empty(t, target)
+	})
+
 	t.Run("should return matched worktree path when exact match is found after query normalization", func(t *testing.T) {
 		handler := mustNewRootHandler(t, command.RootHandlerDeps{
 			WorktreeLister: &stubWorktreeLister{

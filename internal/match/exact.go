@@ -49,6 +49,7 @@ func (matcher *ExactMatcher) Match(ctx context.Context, candidates []zw.Candidat
 
 		for _, term := range candidate.Terms {
 			if strings.EqualFold(term.Value, normalizedQuery) {
+				candidate.Score = 1
 				matches = append(matches, candidate)
 				break
 			}

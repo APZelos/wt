@@ -8,6 +8,7 @@ import (
 	"github.com/apzelos/zw"
 	"github.com/apzelos/zw/internal/logger"
 	"github.com/apzelos/zw/internal/match"
+	"github.com/sahilm/fuzzy"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -40,6 +41,35 @@ func Test_FuzzyMatcher_Match(t *testing.T) {
 		}
 
 		return clonedCandidates
+	}
+
+	zeroCandidateScores := func(candidates []zw.Candidate) []zw.Candidate {
+		clonedCandidates := cloneCandidates(candidates)
+		for candidateIndex := range clonedCandidates {
+			clonedCandidates[candidateIndex].Score = 0
+		}
+
+		return clonedCandidates
+	}
+
+	highestFuzzyScore := func(candidate zw.Candidate, query string) (int, bool) {
+		highestScore := 0
+		matchedCandidate := false
+
+		for _, term := range candidate.Terms {
+			termMatches := fuzzy.FindNoSort(query, []string{term.Value})
+			if len(termMatches) == 0 {
+				continue
+			}
+
+			termScore := termMatches[0].Score
+			if !matchedCandidate || termScore > highestScore {
+				highestScore = termScore
+				matchedCandidate = true
+			}
+		}
+
+		return highestScore, matchedCandidate
 	}
 
 	tests := []struct {
@@ -206,7 +236,12 @@ func Test_FuzzyMatcher_Match(t *testing.T) {
 			got, err := matcher.Match(context.Background(), candidates, testCase.query)
 
 			assert.NoError(t, err)
-			assert.Equal(t, testCase.want, got)
+			assert.Equal(t, zeroCandidateScores(testCase.want), zeroCandidateScores(got))
+			for _, candidate := range got {
+				expectedScore, matchedCandidate := highestFuzzyScore(candidate, testCase.query)
+				assert.True(t, matchedCandidate)
+				assert.Equal(t, expectedScore, candidate.Score)
+			}
 			assert.Equal(t, originalCandidates, candidates)
 		})
 	}

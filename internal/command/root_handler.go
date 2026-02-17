@@ -55,14 +55,38 @@ func (handler *RootHandler) Handle(ctx context.Context, queryInput string) (stri
 		return "", err
 	}
 
-	switch len(matches) {
-	case 0:
+	if len(matches) == 0 {
 		return "", fmt.Errorf("no worktree matches query %q", query)
-	case 1:
-		return matches[0].Target, nil
-	default:
+	}
+
+	topMatches := topScoredMatches(matches)
+	if len(topMatches) > 1 {
 		return "", fmt.Errorf("multiple worktrees match query %q", query)
 	}
+
+	return topMatches[0].Target, nil
+}
+
+func topScoredMatches(matches []zw.Candidate) []zw.Candidate {
+	topScore := matches[0].Score
+	topMatches := []zw.Candidate{matches[0]}
+
+	for candidateIndex := 1; candidateIndex < len(matches); candidateIndex++ {
+		candidate := matches[candidateIndex]
+
+		if candidate.Score > topScore {
+			topScore = candidate.Score
+			topMatches = topMatches[:0]
+			topMatches = append(topMatches, candidate)
+			continue
+		}
+
+		if candidate.Score == topScore {
+			topMatches = append(topMatches, candidate)
+		}
+	}
+
+	return topMatches
 }
 
 func normalizeRootQueryInput(input string) string {

@@ -22,6 +22,7 @@ type Candidate struct {
 	Type    CandidateType
 	Display string
 	Target  string
+	Score   int
 	Terms   []MatchTerm
 }
 

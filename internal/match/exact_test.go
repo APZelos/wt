@@ -42,6 +42,15 @@ func Test_ExactMatcher_Match(t *testing.T) {
 		return cloned
 	}
 
+	zeroCandidateScores := func(candidates []zw.Candidate) []zw.Candidate {
+		clonedCandidates := cloneCandidates(candidates)
+		for candidateIndex := range clonedCandidates {
+			clonedCandidates[candidateIndex].Score = 0
+		}
+
+		return clonedCandidates
+	}
+
 	tests := []struct {
 		name       string
 		candidates []zw.Candidate
@@ -211,7 +220,10 @@ func Test_ExactMatcher_Match(t *testing.T) {
 			got, err := matcher.Match(context.Background(), candidates, tt.query)
 
 			assert.NoError(t, err)
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, zeroCandidateScores(tt.want), zeroCandidateScores(got))
+			for _, candidate := range got {
+				assert.Equal(t, 1, candidate.Score)
+			}
 			assert.Equal(t, originalCandidates, candidates)
 		})
 	}

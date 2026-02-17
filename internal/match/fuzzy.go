@@ -55,6 +55,8 @@ func (matcher *FuzzyMatcher) Match(ctx context.Context, candidates []zw.Candidat
 			continue
 		}
 
+		candidate.Score = candidateScore
+
 		scoredCandidates = append(scoredCandidates, scoredCandidate{
 			candidate:  candidate,
 			score:      candidateScore,
