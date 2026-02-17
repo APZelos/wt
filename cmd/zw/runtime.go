@@ -91,7 +91,10 @@ func buildRuntimeLogger(runtimeConfig config.RuntimeConfig) (zw.Logger, error) {
 }
 
 func buildRuntimeMatcher(runtimeConfig config.RuntimeConfig, runtimeLogger zw.Logger) (match.Matcher, error) {
-	strategy := config.EffectiveMatchStrategy(runtimeConfig.Matching.Strategy)
+	strategy := runtimeConfig.Matching.Strategy
+	if err := config.ValidateRuntimeMatchStrategy(strategy); err != nil {
+		return nil, err
+	}
 
 	switch strategy {
 	case config.MatchStrategyExact:
@@ -109,9 +112,9 @@ func buildRuntimeMatcher(runtimeConfig config.RuntimeConfig, runtimeLogger zw.Lo
 		}
 
 		return hybridMatcher, nil
-	default:
-		return nil, fmt.Errorf("unsupported runtime match strategy %q", strategy)
 	}
+
+	return nil, fmt.Errorf("unsupported runtime match strategy %q", strategy)
 }
 
 func globalLayerConfig() (config.LayerConfig, error) {

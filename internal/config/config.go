@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -50,12 +51,17 @@ func ParseMatchStrategy(input string) (MatchStrategy, error) {
 	}
 }
 
-func EffectiveMatchStrategy(strategy MatchStrategy) MatchStrategy {
+func ValidateRuntimeMatchStrategy(strategy MatchStrategy) error {
 	if strategy == "" {
-		return MatchStrategyHybrid
+		return errors.New("unresolved runtime match strategy")
 	}
 
-	return strategy
+	switch strategy {
+	case MatchStrategyExact, MatchStrategyHybrid, MatchStrategyFuzzy:
+		return nil
+	default:
+		return fmt.Errorf("unsupported runtime match strategy %q", strategy)
+	}
 }
 
 func DefaultLayerConfig() LayerConfig {
@@ -69,7 +75,7 @@ func DefaultLayerConfig() LayerConfig {
 }
 
 func MergeLayerConfigs(layers ...LayerConfig) RuntimeConfig {
-	runtimeConfig := RuntimeConfig{Matching: MatchingConfig{Strategy: MatchStrategyHybrid}}
+	runtimeConfig := RuntimeConfig{}
 
 	for _, layer := range layers {
 		if layer.Debug.Enabled != nil {
@@ -80,8 +86,6 @@ func MergeLayerConfigs(layers ...LayerConfig) RuntimeConfig {
 			runtimeConfig.Matching.Strategy = *layer.Matching.Strategy
 		}
 	}
-
-	runtimeConfig.Matching.Strategy = EffectiveMatchStrategy(runtimeConfig.Matching.Strategy)
 
 	return runtimeConfig
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/apzelos/zw/internal/config"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_DefaultLayerConfig(t *testing.T) {
@@ -26,6 +27,15 @@ func Test_DefaultLayerConfig(t *testing.T) {
 }
 
 func Test_MergeLayerConfigs(t *testing.T) {
+	t.Run("should not synthesize match strategy when no layer sets it", func(t *testing.T) {
+		runtimeConfig := config.MergeLayerConfigs(
+			config.LayerConfig{},
+			config.LayerConfig{},
+		)
+
+		assert.Empty(t, runtimeConfig.Matching.Strategy)
+	})
+
 	t.Run("should keep lower-priority value when higher-priority layer does not set debug", func(t *testing.T) {
 		runtimeConfig := config.MergeLayerConfigs(
 			config.LayerConfig{Debug: config.DebugLayerConfig{Enabled: boolPointer(true)}},
@@ -64,6 +74,28 @@ func Test_MergeLayerConfigs(t *testing.T) {
 		)
 
 		assert.Equal(t, config.MatchStrategyExact, runtimeConfig.Matching.Strategy)
+	})
+}
+
+func Test_ValidateRuntimeMatchStrategy(t *testing.T) {
+	t.Run("should accept supported runtime strategies", func(t *testing.T) {
+		err := config.ValidateRuntimeMatchStrategy(config.MatchStrategyHybrid)
+
+		assert.NoError(t, err)
+	})
+
+	t.Run("should return error when runtime strategy is unresolved", func(t *testing.T) {
+		err := config.ValidateRuntimeMatchStrategy("")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "unresolved runtime match strategy")
+	})
+
+	t.Run("should return error when runtime strategy is unsupported", func(t *testing.T) {
+		err := config.ValidateRuntimeMatchStrategy(config.MatchStrategy("unsupported"))
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "unsupported runtime match strategy")
 	})
 }
 

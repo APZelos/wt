@@ -126,6 +126,17 @@ func Test_buildRuntimeMatcher(t *testing.T) {
 		assert.ErrorContains(t, err, "unsupported runtime match strategy")
 		assert.Nil(t, runtimeMatcher)
 	})
+
+	t.Run("should return error when runtime match strategy is unresolved", func(t *testing.T) {
+		runtimeMatcher, err := buildRuntimeMatcher(
+			config.RuntimeConfig{},
+			logger.NewNoop(),
+		)
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "unresolved runtime match strategy")
+		assert.Nil(t, runtimeMatcher)
+	})
 }
 
 func Test_Runtime_Config(t *testing.T) {

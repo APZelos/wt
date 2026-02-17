@@ -9,11 +9,31 @@ import (
 )
 
 func Test_RenderRuntimeConfigTOML(t *testing.T) {
-	t.Run("should render debug and matching sections with defaults", func(t *testing.T) {
-		output, err := config.RenderRuntimeConfigTOML(config.RuntimeConfig{})
+	t.Run("should render debug and matching sections with defaults from layer resolution", func(t *testing.T) {
+		runtimeConfig := config.MergeLayerConfigs(config.DefaultLayerConfig())
+
+		output, err := config.RenderRuntimeConfigTOML(runtimeConfig)
 
 		require.NoError(t, err)
 		assert.Equal(t, "[debug]\nenabled = false\n\n[matching]\nstrategy = 'hybrid'\n", output)
+	})
+
+	t.Run("should return error when runtime strategy is unresolved", func(t *testing.T) {
+		output, err := config.RenderRuntimeConfigTOML(config.RuntimeConfig{})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "unresolved runtime match strategy")
+		assert.Empty(t, output)
+	})
+
+	t.Run("should return error when runtime strategy is unsupported", func(t *testing.T) {
+		output, err := config.RenderRuntimeConfigTOML(config.RuntimeConfig{
+			Matching: config.MatchingConfig{Strategy: config.MatchStrategy("unsupported")},
+		})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "unsupported runtime match strategy")
+		assert.Empty(t, output)
 	})
 
 	t.Run("should render debug and matching sections with configured values", func(t *testing.T) {

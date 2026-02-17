@@ -8,17 +8,20 @@ import (
 )
 
 func RenderRuntimeConfigTOML(runtimeConfig RuntimeConfig) (string, error) {
-	effectiveStrategy := EffectiveMatchStrategy(runtimeConfig.Matching.Strategy)
+	err := ValidateRuntimeMatchStrategy(runtimeConfig.Matching.Strategy)
+	if err != nil {
+		return "", fmt.Errorf("validate runtime match strategy: %w", err)
+	}
 
 	publicConfig := runtimeConfigPublicView{
 		Debug:    debugRuntimeConfigPublicView{Enabled: runtimeConfig.Debug.Enabled},
-		Matching: matchingRuntimeConfigPublicView{Strategy: effectiveStrategy},
+		Matching: matchingRuntimeConfigPublicView{Strategy: runtimeConfig.Matching.Strategy},
 	}
 
 	var output bytes.Buffer
 	encoder := toml.NewEncoder(&output)
 
-	err := encoder.Encode(publicConfig)
+	err = encoder.Encode(publicConfig)
 	if err != nil {
 		return "", fmt.Errorf("encode runtime config TOML: %w", err)
 	}

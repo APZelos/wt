@@ -23,9 +23,10 @@ func Test_ConfigHandler(t *testing.T) {
 
 	t.Run("should write effective runtime config to output when debug is disabled", func(t *testing.T) {
 		handler := mustNewConfigHandler(t, command.ConfigHandlerDeps{Logger: logger.NewNoop()})
+		runtimeConfig := config.MergeLayerConfigs(config.DefaultLayerConfig())
 
 		var output bytes.Buffer
-		err := handler.Handle(&output, config.RuntimeConfig{})
+		err := handler.Handle(&output, runtimeConfig)
 
 		require.NoError(t, err)
 		assert.Equal(t, "[debug]\nenabled = false\n\n[matching]\nstrategy = 'hybrid'\n", output.String())
@@ -46,11 +47,21 @@ func Test_ConfigHandler(t *testing.T) {
 
 	t.Run("should return output write error when writer fails", func(t *testing.T) {
 		handler := mustNewConfigHandler(t, command.ConfigHandlerDeps{Logger: logger.NewNoop()})
+		runtimeConfig := config.MergeLayerConfigs(config.DefaultLayerConfig())
 
-		err := handler.Handle(failingWriter{err: errors.New("write failed")}, config.RuntimeConfig{})
+		err := handler.Handle(failingWriter{err: errors.New("write failed")}, runtimeConfig)
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "write failed")
+	})
+
+	t.Run("should return error when runtime strategy is unresolved", func(t *testing.T) {
+		handler := mustNewConfigHandler(t, command.ConfigHandlerDeps{Logger: logger.NewNoop()})
+
+		err := handler.Handle(&bytes.Buffer{}, config.RuntimeConfig{})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "unresolved runtime match strategy")
 	})
 }
 
