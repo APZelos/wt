@@ -3,7 +3,8 @@ package zw
 type CandidateType string
 
 const (
-	CandidateTypeWorktree CandidateType = "worktree"
+	CandidateTypeWorktree     CandidateType = "worktree"
+	CandidateTypeLocalBranch  CandidateType = "local_branch"
 )
 
 type MatchTermSource string

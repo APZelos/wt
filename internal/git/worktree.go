@@ -49,7 +49,7 @@ func (client *Client) ListWorktrees(ctx context.Context) ([]zw.Candidate, error)
 			continue
 		}
 
-		branchName := strings.TrimSpace(strings.TrimPrefix(worktree.Branch, "refs/heads/"))
+		branchName := normalizeLocalBranchName(worktree.Branch)
 		directoryName := strings.TrimSpace(filepath.Base(strings.TrimSpace(worktree.Path)))
 
 		candidate := zw.Candidate{
