@@ -24,6 +24,12 @@ func Test_DefaultLayerConfig(t *testing.T) {
 			assert.Equal(t, config.MatchStrategyHybrid, *layerConfig.Match.Strategy)
 		}
 	})
+
+	t.Run("should keep worktree layout unresolved by default", func(t *testing.T) {
+		layerConfig := config.DefaultLayerConfig()
+
+		assert.Nil(t, layerConfig.Worktree.Layout)
+	})
 }
 
 func Test_MergeLayerConfigs(t *testing.T) {
@@ -75,6 +81,34 @@ func Test_MergeLayerConfigs(t *testing.T) {
 
 		assert.Equal(t, config.MatchStrategyExact, runtimeConfig.Match.Strategy)
 	})
+
+	t.Run("should not synthesize worktree layout when no layer sets it", func(t *testing.T) {
+		runtimeConfig := config.MergeLayerConfigs(
+			config.LayerConfig{},
+			config.LayerConfig{},
+		)
+
+		assert.Empty(t, runtimeConfig.Worktree.Layout)
+	})
+
+	t.Run("should keep lower-priority worktree layout when higher-priority layer does not set it", func(t *testing.T) {
+		runtimeConfig := config.MergeLayerConfigs(
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(config.WorktreeLayoutSibling)}},
+			config.LayerConfig{},
+		)
+
+		assert.Equal(t, config.WorktreeLayoutSibling, runtimeConfig.Worktree.Layout)
+	})
+
+	t.Run("should apply last non-nil worktree layout across layers", func(t *testing.T) {
+		runtimeConfig := config.MergeLayerConfigs(
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(config.WorktreeLayoutSibling)}},
+			config.LayerConfig{},
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(config.WorktreeLayoutSubdir)}},
+		)
+
+		assert.Equal(t, config.WorktreeLayoutSubdir, runtimeConfig.Worktree.Layout)
+	})
 }
 
 func Test_ValidateRuntimeMatchStrategy(t *testing.T) {
@@ -96,6 +130,27 @@ func Test_ValidateRuntimeMatchStrategy(t *testing.T) {
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "unsupported runtime match strategy")
+	})
+}
+
+func Test_ValidateRuntimeWorktreeLayout(t *testing.T) {
+	t.Run("should accept supported runtime worktree layout", func(t *testing.T) {
+		err := config.ValidateRuntimeWorktreeLayout(config.WorktreeLayoutSibling)
+
+		assert.NoError(t, err)
+	})
+
+	t.Run("should allow unresolved runtime worktree layout", func(t *testing.T) {
+		err := config.ValidateRuntimeWorktreeLayout("")
+
+		assert.NoError(t, err)
+	})
+
+	t.Run("should return error when runtime worktree layout is unsupported", func(t *testing.T) {
+		err := config.ValidateRuntimeWorktreeLayout(config.WorktreeLayout("unsupported"))
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "unsupported runtime worktree layout")
 	})
 }
 
@@ -123,10 +178,38 @@ func Test_ParseMatchStrategy(t *testing.T) {
 	})
 }
 
+func Test_ParseWorktreeLayout(t *testing.T) {
+	t.Run("should parse sibling worktree layout", func(t *testing.T) {
+		layout, err := config.ParseWorktreeLayout("sibling")
+
+		assert.NoError(t, err)
+		assert.Equal(t, config.WorktreeLayoutSibling, layout)
+	})
+
+	t.Run("should normalize worktree layout input", func(t *testing.T) {
+		layout, err := config.ParseWorktreeLayout("  SuBdIr  ")
+
+		assert.NoError(t, err)
+		assert.Equal(t, config.WorktreeLayoutSubdir, layout)
+	})
+
+	t.Run("should return error when worktree layout is invalid", func(t *testing.T) {
+		_, err := config.ParseWorktreeLayout("unknown")
+
+		assert.Error(t, err)
+		assert.ErrorContains(t, err, "invalid worktree layout")
+		assert.ErrorContains(t, err, "supported: sibling, subdir")
+	})
+}
+
 func boolPointer(value bool) *bool {
 	return &value
 }
 
 func matchStrategyPointer(value config.MatchStrategy) *config.MatchStrategy {
+	return &value
+}
+
+func worktreeLayoutPointer(value config.WorktreeLayout) *config.WorktreeLayout {
 	return &value
 }

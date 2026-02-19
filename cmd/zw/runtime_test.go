@@ -173,6 +173,15 @@ func Test_Runtime_Config(t *testing.T) {
 		assert.Equal(t, config.MatchStrategyHybrid, runtimeConfig.Match.Strategy)
 	})
 
+	t.Run("should keep worktree layout unresolved when no source overrides it", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.Empty(t, runtimeConfig.Worktree.Layout)
+	})
+
 	t.Run("should apply last layer value when debug flag is not provided", func(t *testing.T) {
 		setWorkingDirectory(t, t.TempDir())
 
@@ -202,6 +211,24 @@ func Test_Runtime_Config(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, config.MatchStrategyFuzzy, runtimeConfig.Match.Strategy)
+	})
+
+	t.Run("should apply last layer value when worktree layout is not provided by higher-priority layers", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		siblingLayout := config.WorktreeLayoutSibling
+		subdirLayout := config.WorktreeLayoutSubdir
+
+		rt := newTestRuntime(
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Layout: &siblingLayout}},
+			config.LayerConfig{},
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Layout: &subdirLayout}},
+		)
+
+		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.Equal(t, config.WorktreeLayoutSubdir, runtimeConfig.Worktree.Layout)
 	})
 
 	t.Run("should enable debug when --debug is provided", func(t *testing.T) {
@@ -291,6 +318,20 @@ func Test_Runtime_Config(t *testing.T) {
 		assert.True(t, runtimeConfig.Debug.Enabled)
 	})
 
+	t.Run("should load worktree layout from local config file in repository root", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		writeLocalConfig(t, repositoryRoot, "[worktree]\nlayout = \"sibling\"\n")
+
+		nestedDirectory := filepath.Join(repositoryRoot, "nested", "deeper")
+		require.NoError(t, os.MkdirAll(nestedDirectory, 0o755))
+		setWorkingDirectory(t, nestedDirectory)
+
+		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.Equal(t, config.WorktreeLayoutSibling, runtimeConfig.Worktree.Layout)
+	})
+
 	t.Run("should load debug setting from global config file when local source is unavailable", func(t *testing.T) {
 		outsideRepositoryDirectory := t.TempDir()
 		setWorkingDirectory(t, outsideRepositoryDirectory)
@@ -318,6 +359,21 @@ func Test_Runtime_Config(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.False(t, runtimeConfig.Debug.Enabled)
+	})
+
+	t.Run("should allow local worktree layout to override global worktree layout", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		writeLocalConfig(t, repositoryRoot, "[worktree]\nlayout = \"subdir\"\n")
+		setWorkingDirectory(t, repositoryRoot)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		writeGlobalConfig(t, globalConfigHome, "[worktree]\nlayout = \"sibling\"\n")
+
+		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.Equal(t, config.WorktreeLayoutSubdir, runtimeConfig.Worktree.Layout)
 	})
 
 	t.Run("should allow flag value to override global and local config values", func(t *testing.T) {
@@ -417,6 +473,19 @@ func Test_Runtime_Config(t *testing.T) {
 		assert.ErrorContains(t, err, "invalid match strategy")
 	})
 
+	t.Run("should return error with path when local worktree layout is invalid", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		localConfigPath := filepath.Join(repositoryRoot, localConfigFileName)
+		require.NoError(t, os.WriteFile(localConfigPath, []byte("[worktree]\nlayout = \"unknown\"\n"), 0o644))
+		setWorkingDirectory(t, repositoryRoot)
+
+		_, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, localConfigPath)
+		assert.ErrorContains(t, err, "invalid worktree layout")
+	})
+
 	t.Run("should return error with path when global config file is malformed", func(t *testing.T) {
 		outsideRepositoryDirectory := t.TempDir()
 		setWorkingDirectory(t, outsideRepositoryDirectory)
@@ -444,6 +513,21 @@ func Test_Runtime_Config(t *testing.T) {
 		require.Error(t, err)
 		assert.ErrorContains(t, err, globalConfigPath)
 		assert.ErrorContains(t, err, "invalid match strategy")
+	})
+
+	t.Run("should return error with path when global worktree layout is invalid", func(t *testing.T) {
+		outsideRepositoryDirectory := t.TempDir()
+		setWorkingDirectory(t, outsideRepositoryDirectory)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		globalConfigPath := writeGlobalConfig(t, globalConfigHome, "[worktree]\nlayout = \"unknown\"\n")
+
+		_, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, globalConfigPath)
+		assert.ErrorContains(t, err, "invalid worktree layout")
 	})
 
 	t.Run("should skip local config source when command runs outside repository", func(t *testing.T) {

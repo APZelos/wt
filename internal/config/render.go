@@ -13,9 +13,18 @@ func RenderRuntimeConfigTOML(runtimeConfig RuntimeConfig) (string, error) {
 		return "", fmt.Errorf("validate runtime match strategy: %w", err)
 	}
 
+	err = ValidateRuntimeWorktreeLayout(runtimeConfig.Worktree.Layout)
+	if err != nil {
+		return "", fmt.Errorf("validate runtime worktree layout: %w", err)
+	}
+
 	publicConfig := runtimeConfigPublicView{
 		Debug: debugRuntimeConfigPublicView{Enabled: runtimeConfig.Debug.Enabled},
 		Match: matchRuntimeConfigPublicView{Strategy: runtimeConfig.Match.Strategy},
+	}
+
+	if runtimeConfig.Worktree.Layout != "" {
+		publicConfig.Worktree = &worktreeRuntimeConfigPublicView{Layout: runtimeConfig.Worktree.Layout}
 	}
 
 	var output bytes.Buffer
@@ -30,8 +39,9 @@ func RenderRuntimeConfigTOML(runtimeConfig RuntimeConfig) (string, error) {
 }
 
 type runtimeConfigPublicView struct {
-	Debug debugRuntimeConfigPublicView `toml:"debug"`
-	Match matchRuntimeConfigPublicView `toml:"match"`
+	Debug    debugRuntimeConfigPublicView     `toml:"debug"`
+	Match    matchRuntimeConfigPublicView     `toml:"match"`
+	Worktree *worktreeRuntimeConfigPublicView `toml:"worktree,omitempty"`
 }
 
 type debugRuntimeConfigPublicView struct {
@@ -40,4 +50,8 @@ type debugRuntimeConfigPublicView struct {
 
 type matchRuntimeConfigPublicView struct {
 	Strategy MatchStrategy `toml:"strategy"`
+}
+
+type worktreeRuntimeConfigPublicView struct {
+	Layout WorktreeLayout `toml:"layout"`
 }

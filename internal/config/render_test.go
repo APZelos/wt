@@ -9,7 +9,7 @@ import (
 )
 
 func Test_RenderRuntimeConfigTOML(t *testing.T) {
-	t.Run("should render debug and match sections with defaults from layer resolution", func(t *testing.T) {
+	t.Run("should render debug and match sections with defaults from layer resolution when worktree layout is unresolved", func(t *testing.T) {
 		runtimeConfig := config.MergeLayerConfigs(config.DefaultLayerConfig())
 
 		output, err := config.RenderRuntimeConfigTOML(runtimeConfig)
@@ -46,6 +46,31 @@ func Test_RenderRuntimeConfigTOML(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, "[debug]\nenabled = true\n\n[match]\nstrategy = 'exact'\n", output)
+	})
+
+	t.Run("should render worktree section when runtime worktree layout is configured", func(t *testing.T) {
+		runtimeConfig := config.RuntimeConfig{
+			Debug:    config.DebugConfig{Enabled: true},
+			Match:    config.MatchConfig{Strategy: config.MatchStrategyExact},
+			Worktree: config.WorktreeConfig{Layout: config.WorktreeLayoutSibling},
+		}
+
+		output, err := config.RenderRuntimeConfigTOML(runtimeConfig)
+
+		require.NoError(t, err)
+		assert.Equal(t, "[debug]\nenabled = true\n\n[match]\nstrategy = 'exact'\n\n[worktree]\nlayout = 'sibling'\n", output)
+	})
+
+	t.Run("should return error when runtime worktree layout is unsupported", func(t *testing.T) {
+		output, err := config.RenderRuntimeConfigTOML(config.RuntimeConfig{
+			Debug:    config.DebugConfig{Enabled: true},
+			Match:    config.MatchConfig{Strategy: config.MatchStrategyExact},
+			Worktree: config.WorktreeConfig{Layout: config.WorktreeLayout("unsupported")},
+		})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "unsupported runtime worktree layout")
+		assert.Empty(t, output)
 	})
 
 	t.Run("should return deterministic output across calls", func(t *testing.T) {

@@ -7,8 +7,9 @@ import (
 )
 
 type RuntimeConfig struct {
-	Debug DebugConfig
-	Match MatchConfig
+	Debug    DebugConfig
+	Match    MatchConfig
+	Worktree WorktreeConfig
 }
 
 type DebugConfig struct {
@@ -19,6 +20,10 @@ type MatchConfig struct {
 	Strategy MatchStrategy
 }
 
+type WorktreeConfig struct {
+	Layout WorktreeLayout
+}
+
 type MatchStrategy string
 
 const (
@@ -27,9 +32,17 @@ const (
 	MatchStrategyFuzzy  MatchStrategy = "fuzzy"
 )
 
+type WorktreeLayout string
+
+const (
+	WorktreeLayoutSibling WorktreeLayout = "sibling"
+	WorktreeLayoutSubdir  WorktreeLayout = "subdir"
+)
+
 type LayerConfig struct {
-	Debug DebugLayerConfig `toml:"debug"`
-	Match MatchLayerConfig `toml:"match"`
+	Debug    DebugLayerConfig    `toml:"debug"`
+	Match    MatchLayerConfig    `toml:"match"`
+	Worktree WorktreeLayerConfig `toml:"worktree"`
 }
 
 type DebugLayerConfig struct {
@@ -38,6 +51,10 @@ type DebugLayerConfig struct {
 
 type MatchLayerConfig struct {
 	Strategy *MatchStrategy `toml:"strategy"`
+}
+
+type WorktreeLayerConfig struct {
+	Layout *WorktreeLayout `toml:"layout"`
 }
 
 func ParseMatchStrategy(input string) (MatchStrategy, error) {
@@ -51,6 +68,17 @@ func ParseMatchStrategy(input string) (MatchStrategy, error) {
 	}
 }
 
+func ParseWorktreeLayout(input string) (WorktreeLayout, error) {
+	normalizedInput := strings.ToLower(strings.TrimSpace(input))
+
+	switch WorktreeLayout(normalizedInput) {
+	case WorktreeLayoutSibling, WorktreeLayoutSubdir:
+		return WorktreeLayout(normalizedInput), nil
+	default:
+		return "", fmt.Errorf("invalid worktree layout %q (supported: sibling, subdir)", input)
+	}
+}
+
 func ValidateRuntimeMatchStrategy(strategy MatchStrategy) error {
 	if strategy == "" {
 		return errors.New("unresolved runtime match strategy")
@@ -61,6 +89,19 @@ func ValidateRuntimeMatchStrategy(strategy MatchStrategy) error {
 		return nil
 	default:
 		return fmt.Errorf("unsupported runtime match strategy %q", strategy)
+	}
+}
+
+func ValidateRuntimeWorktreeLayout(layout WorktreeLayout) error {
+	if layout == "" {
+		return nil
+	}
+
+	switch layout {
+	case WorktreeLayoutSibling, WorktreeLayoutSubdir:
+		return nil
+	default:
+		return fmt.Errorf("unsupported runtime worktree layout %q", layout)
 	}
 }
 
@@ -85,26 +126,41 @@ func MergeLayerConfigs(layers ...LayerConfig) RuntimeConfig {
 		if layer.Match.Strategy != nil {
 			runtimeConfig.Match.Strategy = *layer.Match.Strategy
 		}
+
+		if layer.Worktree.Layout != nil {
+			runtimeConfig.Worktree.Layout = *layer.Worktree.Layout
+		}
 	}
 
 	return runtimeConfig
 }
 
 func normalizeLayerConfig(layerConfig LayerConfig) (LayerConfig, error) {
-	if layerConfig.Match.Strategy == nil {
-		return layerConfig, nil
+	if layerConfig.Match.Strategy != nil {
+		normalizedStrategy, err := ParseMatchStrategy(string(*layerConfig.Match.Strategy))
+		if err != nil {
+			return LayerConfig{}, err
+		}
+
+		layerConfig.Match.Strategy = matchStrategyPointer(normalizedStrategy)
 	}
 
-	normalizedStrategy, err := ParseMatchStrategy(string(*layerConfig.Match.Strategy))
-	if err != nil {
-		return LayerConfig{}, err
-	}
+	if layerConfig.Worktree.Layout != nil {
+		normalizedLayout, err := ParseWorktreeLayout(string(*layerConfig.Worktree.Layout))
+		if err != nil {
+			return LayerConfig{}, err
+		}
 
-	layerConfig.Match.Strategy = matchStrategyPointer(normalizedStrategy)
+		layerConfig.Worktree.Layout = worktreeLayoutPointer(normalizedLayout)
+	}
 
 	return layerConfig, nil
 }
 
 func matchStrategyPointer(value MatchStrategy) *MatchStrategy {
+	return &value
+}
+
+func worktreeLayoutPointer(value WorktreeLayout) *WorktreeLayout {
 	return &value
 }

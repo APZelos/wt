@@ -10,7 +10,7 @@ import (
 
 func Test_ParseLayerConfigTOML(t *testing.T) {
 	t.Run("should decode known TOML fields into a layer config", func(t *testing.T) {
-		layerConfig, err := config.ParseLayerConfigTOML([]byte("[debug]\nenabled = true\n\n[match]\nstrategy = \"fuzzy\"\n"))
+		layerConfig, err := config.ParseLayerConfigTOML([]byte("[debug]\nenabled = true\n\n[match]\nstrategy = \"fuzzy\"\n\n[worktree]\nlayout = \"sibling\"\n"))
 
 		require.NoError(t, err)
 		if assert.NotNil(t, layerConfig.Debug.Enabled) {
@@ -18,6 +18,9 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		}
 		if assert.NotNil(t, layerConfig.Match.Strategy) {
 			assert.Equal(t, config.MatchStrategyFuzzy, *layerConfig.Match.Strategy)
+		}
+		if assert.NotNil(t, layerConfig.Worktree.Layout) {
+			assert.Equal(t, config.WorktreeLayoutSibling, *layerConfig.Worktree.Layout)
 		}
 	})
 
@@ -27,6 +30,15 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		require.NoError(t, err)
 		if assert.NotNil(t, layerConfig.Match.Strategy) {
 			assert.Equal(t, config.MatchStrategyHybrid, *layerConfig.Match.Strategy)
+		}
+	})
+
+	t.Run("should normalize worktree layout values", func(t *testing.T) {
+		layerConfig, err := config.ParseLayerConfigTOML([]byte("[worktree]\nlayout = \" SuBdIr \"\n"))
+
+		require.NoError(t, err)
+		if assert.NotNil(t, layerConfig.Worktree.Layout) {
+			assert.Equal(t, config.WorktreeLayoutSubdir, *layerConfig.Worktree.Layout)
 		}
 	})
 
@@ -52,11 +64,20 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		assert.ErrorContains(t, err, "supported: exact, hybrid, fuzzy")
 	})
 
+	t.Run("should return error when worktree layout is invalid", func(t *testing.T) {
+		_, err := config.ParseLayerConfigTOML([]byte("[worktree]\nlayout = \"unknown\"\n"))
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "invalid worktree layout")
+		assert.ErrorContains(t, err, "supported: sibling, subdir")
+	})
+
 	t.Run("should return unset values when TOML is empty", func(t *testing.T) {
 		layerConfig, err := config.ParseLayerConfigTOML([]byte{})
 
 		require.NoError(t, err)
 		assert.Nil(t, layerConfig.Debug.Enabled)
 		assert.Nil(t, layerConfig.Match.Strategy)
+		assert.Nil(t, layerConfig.Worktree.Layout)
 	})
 }
