@@ -58,6 +58,59 @@ func (rt *Runtime) Config(cmd *cobra.Command) (config.RuntimeConfig, error) {
 	return config.MergeLayerConfigs(layers...), nil
 }
 
+func (rt *Runtime) PersistLocalWorktreeLayout(layout config.WorktreeLayout) error {
+	if layout == "" {
+		return errors.New("worktree layout is required")
+	}
+
+	err := config.ValidateRuntimeWorktreeLayout(layout)
+	if err != nil {
+		return fmt.Errorf("validate worktree layout: %w", err)
+	}
+
+	workingDirectory, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("resolve working directory: %w", err)
+	}
+
+	rootResolver, err := newRootResolver()
+	if err != nil {
+		return err
+	}
+
+	worktreeRoot, err := rootResolver.FindWorktreeRoot(workingDirectory)
+	if errors.Is(err, git.ErrWorktreeRootNotFound) {
+		return errors.New("cannot write local config outside a git repository")
+	}
+	if err != nil {
+		return err
+	}
+
+	localConfigPath, err := resolvePreferredLocalConfigPath(rootResolver, worktreeRoot)
+	if err != nil {
+		return err
+	}
+
+	layerConfig, err := readOptionalLayerConfig(localConfigPath)
+	if err != nil {
+		return err
+	}
+
+	layerConfig.Worktree.Layout = worktreeLayoutPointer(layout)
+
+	output, err := config.RenderLayerConfigTOML(layerConfig)
+	if err != nil {
+		return fmt.Errorf("render local config file %q: %w", localConfigPath, err)
+	}
+
+	err = os.WriteFile(localConfigPath, []byte(output), 0o644)
+	if err != nil {
+		return fmt.Errorf("write local config file %q: %w", localConfigPath, err)
+	}
+
+	return nil
+}
+
 func (rt *Runtime) Logger(cmd *cobra.Command) (zw.Logger, error) {
 	runtimeConfig, err := rt.Config(cmd)
 	if err != nil {
@@ -165,10 +218,9 @@ func localLayerConfig() (config.LayerConfig, error) {
 		return config.LayerConfig{}, fmt.Errorf("resolve working directory: %w", err)
 	}
 
-	rootResolverRunner := &git.ExecRunner{Env: append(os.Environ(), "LC_ALL=C")}
-	rootResolver, err := git.NewRootResolver(git.RootResolverDeps{Runner: rootResolverRunner})
+	rootResolver, err := newRootResolver()
 	if err != nil {
-		return config.LayerConfig{}, fmt.Errorf("create git root resolver: %w", err)
+		return config.LayerConfig{}, err
 	}
 
 	worktreeRoot, err := rootResolver.FindWorktreeRoot(workingDirectory)
@@ -179,23 +231,40 @@ func localLayerConfig() (config.LayerConfig, error) {
 		return config.LayerConfig{}, err
 	}
 
+	localConfigPath, err := resolvePreferredLocalConfigPath(rootResolver, worktreeRoot)
+	if err != nil {
+		return config.LayerConfig{}, err
+	}
+
+	return readOptionalLayerConfig(localConfigPath)
+}
+
+func newRootResolver() (*git.RootResolver, error) {
+	rootResolverRunner := &git.ExecRunner{Env: append(os.Environ(), "LC_ALL=C")}
+	rootResolver, err := git.NewRootResolver(git.RootResolverDeps{Runner: rootResolverRunner})
+	if err != nil {
+		return nil, fmt.Errorf("create git root resolver: %w", err)
+	}
+
+	return rootResolver, nil
+}
+
+func resolvePreferredLocalConfigPath(rootResolver *git.RootResolver, worktreeRoot string) (string, error) {
 	localConfigPath := filepath.Join(worktreeRoot, localConfigFileName)
 	localConfigExists, err := pathExists(localConfigPath)
 	if err != nil {
-		return config.LayerConfig{}, fmt.Errorf("inspect local config file %q: %w", localConfigPath, err)
+		return "", fmt.Errorf("inspect local config file %q: %w", localConfigPath, err)
 	}
 	if localConfigExists {
-		return readOptionalLayerConfig(localConfigPath)
+		return localConfigPath, nil
 	}
 
 	primaryWorktreeRoot, ok := rootResolver.FindPrimaryWorktreeRoot(worktreeRoot)
-	if !ok || primaryWorktreeRoot == worktreeRoot {
-		return config.LayerConfig{}, nil
+	if ok && primaryWorktreeRoot != worktreeRoot {
+		return filepath.Join(primaryWorktreeRoot, localConfigFileName), nil
 	}
 
-	sharedLocalConfigPath := filepath.Join(primaryWorktreeRoot, localConfigFileName)
-
-	return readOptionalLayerConfig(sharedLocalConfigPath)
+	return localConfigPath, nil
 }
 
 func readOptionalLayerConfig(path string) (config.LayerConfig, error) {
@@ -266,5 +335,9 @@ func boolPointer(value bool) *bool {
 }
 
 func matchStrategyPointer(value config.MatchStrategy) *config.MatchStrategy {
+	return &value
+}
+
+func worktreeLayoutPointer(value config.WorktreeLayout) *config.WorktreeLayout {
 	return &value
 }

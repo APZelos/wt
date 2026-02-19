@@ -578,6 +578,126 @@ func Test_Runtime_Config(t *testing.T) {
 	})
 }
 
+func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
+	setIsolatedGlobalConfigHome(t)
+
+	t.Run("should create local config file when repository does not have one", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		setWorkingDirectory(t, repositoryRoot)
+
+		err := NewRuntime().PersistLocalWorktreeLayout(config.WorktreeLayoutSibling)
+
+		require.NoError(t, err)
+
+		layerConfig := readLocalLayerConfig(t, filepath.Join(repositoryRoot, localConfigFileName))
+		assert.Nil(t, layerConfig.Debug.Enabled)
+		assert.Nil(t, layerConfig.Match.Strategy)
+		if assert.NotNil(t, layerConfig.Worktree.Layout) {
+			assert.Equal(t, config.WorktreeLayoutSibling, *layerConfig.Worktree.Layout)
+		}
+	})
+
+	t.Run("should update existing local config and preserve unrelated settings", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n\n[match]\nstrategy = \"fuzzy\"\n")
+		setWorkingDirectory(t, repositoryRoot)
+
+		err := NewRuntime().PersistLocalWorktreeLayout(config.WorktreeLayoutSubdir)
+
+		require.NoError(t, err)
+
+		layerConfig := readLocalLayerConfig(t, filepath.Join(repositoryRoot, localConfigFileName))
+		if assert.NotNil(t, layerConfig.Debug.Enabled) {
+			assert.True(t, *layerConfig.Debug.Enabled)
+		}
+		if assert.NotNil(t, layerConfig.Match.Strategy) {
+			assert.Equal(t, config.MatchStrategyFuzzy, *layerConfig.Match.Strategy)
+		}
+		if assert.NotNil(t, layerConfig.Worktree.Layout) {
+			assert.Equal(t, config.WorktreeLayoutSubdir, *layerConfig.Worktree.Layout)
+		}
+	})
+
+	t.Run("should return error when local config file is malformed", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		localConfigPath := filepath.Join(repositoryRoot, localConfigFileName)
+		malformedContent := "[debug]\nenabled = \"yes\"\n"
+		require.NoError(t, os.WriteFile(localConfigPath, []byte(malformedContent), 0o644))
+		setWorkingDirectory(t, repositoryRoot)
+
+		err := NewRuntime().PersistLocalWorktreeLayout(config.WorktreeLayoutSibling)
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, localConfigPath)
+
+		persistedContent, readErr := os.ReadFile(localConfigPath)
+		require.NoError(t, readErr)
+		assert.Equal(t, malformedContent, string(persistedContent))
+	})
+
+	t.Run("should return error when persisting local config outside repository", func(t *testing.T) {
+		outsideRepositoryDirectory := t.TempDir()
+		setWorkingDirectory(t, outsideRepositoryDirectory)
+
+		err := NewRuntime().PersistLocalWorktreeLayout(config.WorktreeLayoutSibling)
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "outside a git repository")
+	})
+
+	t.Run("should return error when worktree layout is unsupported", func(t *testing.T) {
+		err := NewRuntime().PersistLocalWorktreeLayout(config.WorktreeLayout("unknown"))
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "unsupported runtime worktree layout")
+	})
+
+	t.Run("should return error when worktree layout is empty", func(t *testing.T) {
+		err := NewRuntime().PersistLocalWorktreeLayout("")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "worktree layout is required")
+	})
+
+	t.Run("should write to linked worktree local config when linked local config exists", func(t *testing.T) {
+		primaryWorktreeDirectory, linkedWorktreeDirectory := createLinkedWorktreeLayout(t)
+		writeLocalConfig(t, linkedWorktreeDirectory, "[debug]\nenabled = true\n")
+		setWorkingDirectory(t, linkedWorktreeDirectory)
+
+		err := NewRuntime().PersistLocalWorktreeLayout(config.WorktreeLayoutSibling)
+
+		require.NoError(t, err)
+
+		linkedLayerConfig := readLocalLayerConfig(t, filepath.Join(linkedWorktreeDirectory, localConfigFileName))
+		if assert.NotNil(t, linkedLayerConfig.Debug.Enabled) {
+			assert.True(t, *linkedLayerConfig.Debug.Enabled)
+		}
+		if assert.NotNil(t, linkedLayerConfig.Worktree.Layout) {
+			assert.Equal(t, config.WorktreeLayoutSibling, *linkedLayerConfig.Worktree.Layout)
+		}
+
+		_, statErr := os.Stat(filepath.Join(primaryWorktreeDirectory, localConfigFileName))
+		assert.ErrorIs(t, statErr, os.ErrNotExist)
+	})
+
+	t.Run("should write to primary worktree local config when linked local config does not exist", func(t *testing.T) {
+		primaryWorktreeDirectory, linkedWorktreeDirectory := createLinkedWorktreeLayout(t)
+		setWorkingDirectory(t, linkedWorktreeDirectory)
+
+		err := NewRuntime().PersistLocalWorktreeLayout(config.WorktreeLayoutSubdir)
+
+		require.NoError(t, err)
+
+		primaryLayerConfig := readLocalLayerConfig(t, filepath.Join(primaryWorktreeDirectory, localConfigFileName))
+		if assert.NotNil(t, primaryLayerConfig.Worktree.Layout) {
+			assert.Equal(t, config.WorktreeLayoutSubdir, *primaryLayerConfig.Worktree.Layout)
+		}
+
+		_, statErr := os.Stat(filepath.Join(linkedWorktreeDirectory, localConfigFileName))
+		assert.ErrorIs(t, statErr, os.ErrNotExist)
+	})
+}
+
 func newRuntimeConfigCommand(t *testing.T, args ...string) *cobra.Command {
 	t.Helper()
 
@@ -654,6 +774,18 @@ func writeGlobalConfig(t *testing.T, configHome string, content string) string {
 	require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
 
 	return path
+}
+
+func readLocalLayerConfig(t *testing.T, path string) config.LayerConfig {
+	t.Helper()
+
+	content, err := os.ReadFile(path)
+	require.NoError(t, err)
+
+	layerConfig, err := config.ParseLayerConfigTOML(content)
+	require.NoError(t, err)
+
+	return layerConfig
 }
 
 func setIsolatedGlobalConfigHome(t *testing.T) {
