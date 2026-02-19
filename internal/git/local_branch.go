@@ -37,9 +37,10 @@ func (client *Client) ListLocalBranches(ctx context.Context) ([]zw.Candidate, er
 		}
 
 		candidate := zw.Candidate{
-			Type:    zw.CandidateTypeLocalBranch,
-			Display: branchName,
-			Target:  branchName,
+			Type:         zw.CandidateTypeLocalBranch,
+			Display:      branchName,
+			Target:       branchName,
+			CollisionKey: branchName,
 		}
 
 		candidate.AddTerm(zw.MatchTerm{Value: branchName, Source: zw.MatchTermSourceBranch})

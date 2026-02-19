@@ -41,9 +41,10 @@ func (client *Client) ListRemoteBranches(ctx context.Context) ([]zw.Candidate, e
 		}
 
 		candidate := zw.Candidate{
-			Type:    zw.CandidateTypeRemoteBranch,
-			Display: remoteBranchName,
-			Target:  remoteBranchName,
+			Type:         zw.CandidateTypeRemoteBranch,
+			Display:      remoteBranchName,
+			Target:       remoteBranchName,
+			CollisionKey: branchNameWithoutRemote(remoteBranchName),
 		}
 
 		candidate.AddTerms(

@@ -21,11 +21,12 @@ type MatchTerm struct {
 }
 
 type Candidate struct {
-	Type    CandidateType
-	Display string
-	Target  string
-	Score   int
-	Terms   []MatchTerm
+	Type         CandidateType
+	Display      string
+	Target       string
+	CollisionKey string
+	Score        int
+	Terms        []MatchTerm
 }
 
 func (candidate *Candidate) AddTerm(term MatchTerm) {

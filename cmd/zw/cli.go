@@ -35,8 +35,12 @@ func buildCLI() (*cobra.Command, error) {
 		}
 
 		handler, err := command.NewRootHandler(command.RootHandlerDeps{
-			WorktreeLister: gitClient,
-			Matcher:        runtimeMatcher,
+			CandidateListers: []command.CandidateLister{
+				gitClient.ListWorktrees,
+				gitClient.ListLocalBranches,
+				gitClient.ListRemoteBranches,
+			},
+			Matcher: runtimeMatcher,
 		})
 		if err != nil {
 			return "", fmt.Errorf("create root handler: %w", err)

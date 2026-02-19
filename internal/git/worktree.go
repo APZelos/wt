@@ -53,9 +53,10 @@ func (client *Client) ListWorktrees(ctx context.Context) ([]zw.Candidate, error)
 		directoryName := strings.TrimSpace(filepath.Base(strings.TrimSpace(worktree.Path)))
 
 		candidate := zw.Candidate{
-			Type:    zw.CandidateTypeWorktree,
-			Display: branchName,
-			Target:  worktree.Path,
+			Type:         zw.CandidateTypeWorktree,
+			Display:      branchName,
+			Target:       worktree.Path,
+			CollisionKey: branchName,
 		}
 
 		candidate.AddTerms(

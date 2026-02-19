@@ -25,17 +25,19 @@ refs/heads/feature/login
 `,
 			want: []zw.Candidate{
 				{
-					Type:    zw.CandidateTypeLocalBranch,
-					Display: "main",
-					Target:  "main",
+					Type:         zw.CandidateTypeLocalBranch,
+					Display:      "main",
+					Target:       "main",
+					CollisionKey: "main",
 					Terms: []zw.MatchTerm{
 						{Value: "main", Source: zw.MatchTermSourceBranch},
 					},
 				},
 				{
-					Type:    zw.CandidateTypeLocalBranch,
-					Display: "feature/login",
-					Target:  "feature/login",
+					Type:         zw.CandidateTypeLocalBranch,
+					Display:      "feature/login",
+					Target:       "feature/login",
+					CollisionKey: "feature/login",
 					Terms: []zw.MatchTerm{
 						{Value: "feature/login", Source: zw.MatchTermSourceBranch},
 					},
@@ -51,17 +53,19 @@ refs/heads/
 `,
 			want: []zw.Candidate{
 				{
-					Type:    zw.CandidateTypeLocalBranch,
-					Display: "main",
-					Target:  "main",
+					Type:         zw.CandidateTypeLocalBranch,
+					Display:      "main",
+					Target:       "main",
+					CollisionKey: "main",
 					Terms: []zw.MatchTerm{
 						{Value: "main", Source: zw.MatchTermSourceBranch},
 					},
 				},
 				{
-					Type:    zw.CandidateTypeLocalBranch,
-					Display: "release/2026-02",
-					Target:  "release/2026-02",
+					Type:         zw.CandidateTypeLocalBranch,
+					Display:      "release/2026-02",
+					Target:       "release/2026-02",
+					CollisionKey: "release/2026-02",
 					Terms: []zw.MatchTerm{
 						{Value: "release/2026-02", Source: zw.MatchTermSourceBranch},
 					},
@@ -75,17 +79,19 @@ refs/heads/
 `,
 			want: []zw.Candidate{
 				{
-					Type:    zw.CandidateTypeLocalBranch,
-					Display: "main",
-					Target:  "main",
+					Type:         zw.CandidateTypeLocalBranch,
+					Display:      "main",
+					Target:       "main",
+					CollisionKey: "main",
 					Terms: []zw.MatchTerm{
 						{Value: "main", Source: zw.MatchTermSourceBranch},
 					},
 				},
 				{
-					Type:    zw.CandidateTypeLocalBranch,
-					Display: "feature/login",
-					Target:  "feature/login",
+					Type:         zw.CandidateTypeLocalBranch,
+					Display:      "feature/login",
+					Target:       "feature/login",
+					CollisionKey: "feature/login",
 					Terms: []zw.MatchTerm{
 						{Value: "feature/login", Source: zw.MatchTermSourceBranch},
 					},

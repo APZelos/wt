@@ -9,34 +9,32 @@ import (
 	"github.com/apzelos/zw"
 )
 
-type WorktreeLister interface {
-	ListWorktrees(ctx context.Context) ([]zw.Candidate, error)
-}
+type CandidateLister func(ctx context.Context) ([]zw.Candidate, error)
 
 type Matcher interface {
 	Match(ctx context.Context, candidates []zw.Candidate, query string) ([]zw.Candidate, error)
 }
 
 type RootHandler struct {
-	worktreeLister WorktreeLister
-	matcher        Matcher
+	candidateListers []CandidateLister
+	matcher          Matcher
 }
 
 type RootHandlerDeps struct {
-	WorktreeLister WorktreeLister
-	Matcher        Matcher
+	CandidateListers []CandidateLister
+	Matcher          Matcher
 }
 
 func NewRootHandler(deps RootHandlerDeps) (*RootHandler, error) {
-	if deps.WorktreeLister == nil {
-		return nil, errors.New("worktree lister is required")
+	if len(deps.CandidateListers) == 0 {
+		return nil, errors.New("candidate listers are required")
 	}
 
 	if deps.Matcher == nil {
 		return nil, errors.New("matcher is required")
 	}
 
-	return &RootHandler{worktreeLister: deps.WorktreeLister, matcher: deps.Matcher}, nil
+	return &RootHandler{candidateListers: deps.CandidateListers, matcher: deps.Matcher}, nil
 }
 
 func (handler *RootHandler) Handle(ctx context.Context, queryInput string) (string, error) {
@@ -45,7 +43,7 @@ func (handler *RootHandler) Handle(ctx context.Context, queryInput string) (stri
 		return "", fmt.Errorf("query cannot be empty")
 	}
 
-	candidates, err := handler.worktreeLister.ListWorktrees(ctx)
+	candidates, err := listCandidates(ctx, handler.candidateListers)
 	if err != nil {
 		return "", err
 	}
@@ -65,6 +63,64 @@ func (handler *RootHandler) Handle(ctx context.Context, queryInput string) (stri
 	}
 
 	return topMatches[0].Target, nil
+}
+
+func listCandidates(ctx context.Context, candidateListers []CandidateLister) ([]zw.Candidate, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	blockedCollisionKeys := make(map[string]struct{})
+	seenIdentityKeys := make(map[string]struct{})
+	mergedCandidates := make([]zw.Candidate, 0)
+
+	for candidateListerIndex, candidateLister := range candidateListers {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+
+		if candidateLister == nil {
+			return nil, fmt.Errorf("candidate lister for source #%d is nil", candidateListerIndex+1)
+		}
+
+		sourceCandidates, err := candidateLister(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("list candidates for source #%d: %w", candidateListerIndex+1, err)
+		}
+
+		acceptedCollisionKeys := make(map[string]struct{})
+
+		for _, candidate := range sourceCandidates {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+
+			collisionKey := candidate.CollisionKey
+			if collisionKey != "" {
+				if _, hasHigherPriorityCollision := blockedCollisionKeys[collisionKey]; hasHigherPriorityCollision {
+					continue
+				}
+			}
+
+			identityKey := candidateIdentityKey(candidate)
+			if _, isDuplicateCandidate := seenIdentityKeys[identityKey]; isDuplicateCandidate {
+				continue
+			}
+
+			mergedCandidates = append(mergedCandidates, candidate)
+			seenIdentityKeys[identityKey] = struct{}{}
+
+			if collisionKey != "" {
+				acceptedCollisionKeys[collisionKey] = struct{}{}
+			}
+		}
+
+		for collisionKey := range acceptedCollisionKeys {
+			blockedCollisionKeys[collisionKey] = struct{}{}
+		}
+	}
+
+	return mergedCandidates, nil
 }
 
 func topScoredMatches(matches []zw.Candidate) []zw.Candidate {
@@ -87,6 +143,10 @@ func topScoredMatches(matches []zw.Candidate) []zw.Candidate {
 	}
 
 	return topMatches
+}
+
+func candidateIdentityKey(candidate zw.Candidate) string {
+	return fmt.Sprintf("%s\x00%s", candidate.Type, strings.TrimSpace(candidate.Target))
 }
 
 func normalizeRootQueryInput(input string) string {
