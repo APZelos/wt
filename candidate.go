@@ -5,6 +5,7 @@ type CandidateType string
 const (
 	CandidateTypeWorktree     CandidateType = "worktree"
 	CandidateTypeLocalBranch  CandidateType = "local_branch"
+	CandidateTypeRemoteBranch CandidateType = "remote_branch"
 )
 
 type MatchTermSource string
