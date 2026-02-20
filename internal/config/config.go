@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/apzelos/zw"
 )
 
 type RuntimeConfig struct {
@@ -21,7 +23,7 @@ type MatchConfig struct {
 }
 
 type WorktreeConfig struct {
-	Layout WorktreeLayout
+	Layout zw.WorktreeLayout
 }
 
 type MatchStrategy string
@@ -30,13 +32,6 @@ const (
 	MatchStrategyExact  MatchStrategy = "exact"
 	MatchStrategyHybrid MatchStrategy = "hybrid"
 	MatchStrategyFuzzy  MatchStrategy = "fuzzy"
-)
-
-type WorktreeLayout string
-
-const (
-	WorktreeLayoutSibling WorktreeLayout = "sibling"
-	WorktreeLayoutSubdir  WorktreeLayout = "subdir"
 )
 
 type LayerConfig struct {
@@ -54,7 +49,7 @@ type MatchLayerConfig struct {
 }
 
 type WorktreeLayerConfig struct {
-	Layout *WorktreeLayout `toml:"layout"`
+	Layout *zw.WorktreeLayout `toml:"layout"`
 }
 
 func ParseMatchStrategy(input string) (MatchStrategy, error) {
@@ -68,12 +63,12 @@ func ParseMatchStrategy(input string) (MatchStrategy, error) {
 	}
 }
 
-func ParseWorktreeLayout(input string) (WorktreeLayout, error) {
+func ParseWorktreeLayout(input string) (zw.WorktreeLayout, error) {
 	normalizedInput := strings.ToLower(strings.TrimSpace(input))
 
-	switch WorktreeLayout(normalizedInput) {
-	case WorktreeLayoutSibling, WorktreeLayoutSubdir:
-		return WorktreeLayout(normalizedInput), nil
+	switch zw.WorktreeLayout(normalizedInput) {
+	case zw.WorktreeLayoutSibling, zw.WorktreeLayoutSubdir:
+		return zw.WorktreeLayout(normalizedInput), nil
 	default:
 		return "", fmt.Errorf("invalid worktree layout %q (supported: sibling, subdir)", input)
 	}
@@ -92,13 +87,13 @@ func ValidateRuntimeMatchStrategy(strategy MatchStrategy) error {
 	}
 }
 
-func ValidateRuntimeWorktreeLayout(layout WorktreeLayout) error {
+func ValidateRuntimeWorktreeLayout(layout zw.WorktreeLayout) error {
 	if layout == "" {
 		return nil
 	}
 
 	switch layout {
-	case WorktreeLayoutSibling, WorktreeLayoutSubdir:
+	case zw.WorktreeLayoutSibling, zw.WorktreeLayoutSubdir:
 		return nil
 	default:
 		return fmt.Errorf("unsupported runtime worktree layout %q", layout)
@@ -161,6 +156,6 @@ func matchStrategyPointer(value MatchStrategy) *MatchStrategy {
 	return &value
 }
 
-func worktreeLayoutPointer(value WorktreeLayout) *WorktreeLayout {
+func worktreeLayoutPointer(value zw.WorktreeLayout) *zw.WorktreeLayout {
 	return &value
 }

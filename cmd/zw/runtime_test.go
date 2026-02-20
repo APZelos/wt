@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/apzelos/zw"
 	"github.com/apzelos/zw/internal/config"
 	"github.com/apzelos/zw/internal/logger"
 	"github.com/apzelos/zw/internal/match"
@@ -216,8 +217,8 @@ func Test_Runtime_Config(t *testing.T) {
 	t.Run("should apply last layer value when worktree layout is not provided by higher-priority layers", func(t *testing.T) {
 		setWorkingDirectory(t, t.TempDir())
 
-		siblingLayout := config.WorktreeLayoutSibling
-		subdirLayout := config.WorktreeLayoutSubdir
+		siblingLayout := zw.WorktreeLayoutSibling
+		subdirLayout := zw.WorktreeLayoutSubdir
 
 		rt := newTestRuntime(
 			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Layout: &siblingLayout}},
@@ -228,7 +229,7 @@ func Test_Runtime_Config(t *testing.T) {
 		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
-		assert.Equal(t, config.WorktreeLayoutSubdir, runtimeConfig.Worktree.Layout)
+		assert.Equal(t, zw.WorktreeLayoutSubdir, runtimeConfig.Worktree.Layout)
 	})
 
 	t.Run("should enable debug when --debug is provided", func(t *testing.T) {
@@ -329,7 +330,7 @@ func Test_Runtime_Config(t *testing.T) {
 		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
-		assert.Equal(t, config.WorktreeLayoutSibling, runtimeConfig.Worktree.Layout)
+		assert.Equal(t, zw.WorktreeLayoutSibling, runtimeConfig.Worktree.Layout)
 	})
 
 	t.Run("should load debug setting from global config file when local source is unavailable", func(t *testing.T) {
@@ -373,7 +374,7 @@ func Test_Runtime_Config(t *testing.T) {
 		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
-		assert.Equal(t, config.WorktreeLayoutSubdir, runtimeConfig.Worktree.Layout)
+		assert.Equal(t, zw.WorktreeLayoutSubdir, runtimeConfig.Worktree.Layout)
 	})
 
 	t.Run("should allow flag value to override global and local config values", func(t *testing.T) {
@@ -585,7 +586,7 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 		repositoryRoot := createRepository(t)
 		setWorkingDirectory(t, repositoryRoot)
 
-		err := NewRuntime().PersistLocalWorktreeLayout(config.WorktreeLayoutSibling)
+		err := NewRuntime().PersistLocalWorktreeLayout(zw.WorktreeLayoutSibling)
 
 		require.NoError(t, err)
 
@@ -593,7 +594,7 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 		assert.Nil(t, layerConfig.Debug.Enabled)
 		assert.Nil(t, layerConfig.Match.Strategy)
 		if assert.NotNil(t, layerConfig.Worktree.Layout) {
-			assert.Equal(t, config.WorktreeLayoutSibling, *layerConfig.Worktree.Layout)
+			assert.Equal(t, zw.WorktreeLayoutSibling, *layerConfig.Worktree.Layout)
 		}
 	})
 
@@ -602,7 +603,7 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n\n[match]\nstrategy = \"fuzzy\"\n")
 		setWorkingDirectory(t, repositoryRoot)
 
-		err := NewRuntime().PersistLocalWorktreeLayout(config.WorktreeLayoutSubdir)
+		err := NewRuntime().PersistLocalWorktreeLayout(zw.WorktreeLayoutSubdir)
 
 		require.NoError(t, err)
 
@@ -614,7 +615,7 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 			assert.Equal(t, config.MatchStrategyFuzzy, *layerConfig.Match.Strategy)
 		}
 		if assert.NotNil(t, layerConfig.Worktree.Layout) {
-			assert.Equal(t, config.WorktreeLayoutSubdir, *layerConfig.Worktree.Layout)
+			assert.Equal(t, zw.WorktreeLayoutSubdir, *layerConfig.Worktree.Layout)
 		}
 	})
 
@@ -625,7 +626,7 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 		require.NoError(t, os.WriteFile(localConfigPath, []byte(malformedContent), 0o644))
 		setWorkingDirectory(t, repositoryRoot)
 
-		err := NewRuntime().PersistLocalWorktreeLayout(config.WorktreeLayoutSibling)
+		err := NewRuntime().PersistLocalWorktreeLayout(zw.WorktreeLayoutSibling)
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, localConfigPath)
@@ -639,14 +640,14 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 		outsideRepositoryDirectory := t.TempDir()
 		setWorkingDirectory(t, outsideRepositoryDirectory)
 
-		err := NewRuntime().PersistLocalWorktreeLayout(config.WorktreeLayoutSibling)
+		err := NewRuntime().PersistLocalWorktreeLayout(zw.WorktreeLayoutSibling)
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "outside a git repository")
 	})
 
 	t.Run("should return error when worktree layout is unsupported", func(t *testing.T) {
-		err := NewRuntime().PersistLocalWorktreeLayout(config.WorktreeLayout("unknown"))
+		err := NewRuntime().PersistLocalWorktreeLayout(zw.WorktreeLayout("unknown"))
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "unsupported runtime worktree layout")
@@ -664,7 +665,7 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 		writeLocalConfig(t, linkedWorktreeDirectory, "[debug]\nenabled = true\n")
 		setWorkingDirectory(t, linkedWorktreeDirectory)
 
-		err := NewRuntime().PersistLocalWorktreeLayout(config.WorktreeLayoutSibling)
+		err := NewRuntime().PersistLocalWorktreeLayout(zw.WorktreeLayoutSibling)
 
 		require.NoError(t, err)
 
@@ -673,7 +674,7 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 			assert.True(t, *linkedLayerConfig.Debug.Enabled)
 		}
 		if assert.NotNil(t, linkedLayerConfig.Worktree.Layout) {
-			assert.Equal(t, config.WorktreeLayoutSibling, *linkedLayerConfig.Worktree.Layout)
+			assert.Equal(t, zw.WorktreeLayoutSibling, *linkedLayerConfig.Worktree.Layout)
 		}
 
 		_, statErr := os.Stat(filepath.Join(primaryWorktreeDirectory, localConfigFileName))
@@ -684,13 +685,13 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 		primaryWorktreeDirectory, linkedWorktreeDirectory := createLinkedWorktreeLayout(t)
 		setWorkingDirectory(t, linkedWorktreeDirectory)
 
-		err := NewRuntime().PersistLocalWorktreeLayout(config.WorktreeLayoutSubdir)
+		err := NewRuntime().PersistLocalWorktreeLayout(zw.WorktreeLayoutSubdir)
 
 		require.NoError(t, err)
 
 		primaryLayerConfig := readLocalLayerConfig(t, filepath.Join(primaryWorktreeDirectory, localConfigFileName))
 		if assert.NotNil(t, primaryLayerConfig.Worktree.Layout) {
-			assert.Equal(t, config.WorktreeLayoutSubdir, *primaryLayerConfig.Worktree.Layout)
+			assert.Equal(t, zw.WorktreeLayoutSubdir, *primaryLayerConfig.Worktree.Layout)
 		}
 
 		_, statErr := os.Stat(filepath.Join(linkedWorktreeDirectory, localConfigFileName))

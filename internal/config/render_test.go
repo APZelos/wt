@@ -3,6 +3,7 @@ package config_test
 import (
 	"testing"
 
+	"github.com/apzelos/zw"
 	"github.com/apzelos/zw/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -52,7 +53,7 @@ func Test_RenderRuntimeConfigTOML(t *testing.T) {
 		runtimeConfig := config.RuntimeConfig{
 			Debug:    config.DebugConfig{Enabled: true},
 			Match:    config.MatchConfig{Strategy: config.MatchStrategyExact},
-			Worktree: config.WorktreeConfig{Layout: config.WorktreeLayoutSibling},
+			Worktree: config.WorktreeConfig{Layout: zw.WorktreeLayoutSibling},
 		}
 
 		output, err := config.RenderRuntimeConfigTOML(runtimeConfig)
@@ -65,7 +66,7 @@ func Test_RenderRuntimeConfigTOML(t *testing.T) {
 		output, err := config.RenderRuntimeConfigTOML(config.RuntimeConfig{
 			Debug:    config.DebugConfig{Enabled: true},
 			Match:    config.MatchConfig{Strategy: config.MatchStrategyExact},
-			Worktree: config.WorktreeConfig{Layout: config.WorktreeLayout("unsupported")},
+			Worktree: config.WorktreeConfig{Layout: zw.WorktreeLayout("unsupported")},
 		})
 
 		require.Error(t, err)

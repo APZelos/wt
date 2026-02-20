@@ -3,6 +3,7 @@ package config_test
 import (
 	"testing"
 
+	"github.com/apzelos/zw"
 	"github.com/apzelos/zw/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -20,7 +21,7 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 			assert.Equal(t, config.MatchStrategyFuzzy, *layerConfig.Match.Strategy)
 		}
 		if assert.NotNil(t, layerConfig.Worktree.Layout) {
-			assert.Equal(t, config.WorktreeLayoutSibling, *layerConfig.Worktree.Layout)
+			assert.Equal(t, zw.WorktreeLayoutSibling, *layerConfig.Worktree.Layout)
 		}
 	})
 
@@ -38,7 +39,7 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 
 		require.NoError(t, err)
 		if assert.NotNil(t, layerConfig.Worktree.Layout) {
-			assert.Equal(t, config.WorktreeLayoutSubdir, *layerConfig.Worktree.Layout)
+			assert.Equal(t, zw.WorktreeLayoutSubdir, *layerConfig.Worktree.Layout)
 		}
 	})
 

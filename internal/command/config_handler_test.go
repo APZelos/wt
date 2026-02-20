@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/apzelos/zw"
 	"github.com/apzelos/zw/internal/command"
 	"github.com/apzelos/zw/internal/config"
 	"github.com/apzelos/zw/internal/logger"
@@ -52,7 +53,7 @@ func Test_ConfigHandler(t *testing.T) {
 		err := handler.Handle(&output, config.RuntimeConfig{
 			Debug:    config.DebugConfig{Enabled: true},
 			Match:    config.MatchConfig{Strategy: config.MatchStrategyFuzzy},
-			Worktree: config.WorktreeConfig{Layout: config.WorktreeLayoutSubdir},
+			Worktree: config.WorktreeConfig{Layout: zw.WorktreeLayoutSubdir},
 		})
 
 		require.NoError(t, err)

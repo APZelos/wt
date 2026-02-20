@@ -25,6 +25,9 @@ Always run `make format`, `make lint`, `make build` and `make test` after you ap
 - Internal functionality should assume consumers provide normalized input.
 - Internal functionality must still validate required invariants and return explicit errors.
 - Avoid re-normalizing the same input across internal layers; keep normalization rules centralized at boundaries.
+- Candidate contract: candidate producers (for example git candidate builders/listers) own normalization of `zw.Candidate` fields.
+- Candidate consumers must treat `zw.Candidate` fields as already normalized/canonical and should not trim, re-normalize, or re-derive values (such as `Target`/`CollisionKey`) internally.
+- Candidate consumers should only validate required invariants (for example non-empty required fields, supported type) and return explicit errors when the contract is violated.
 
 ### Function declaration order
 

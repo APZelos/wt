@@ -28,8 +28,8 @@ func NewRootResolver(deps RootResolverDeps) (*RootResolver, error) {
 	return &RootResolver{runner: deps.Runner}, nil
 }
 
-func (resolver *RootResolver) FindWorktreeRoot(startDirectory string) (string, error) {
-	worktreeRoot, err := resolver.gitRevParse(startDirectory, "--show-toplevel")
+func (resolver *RootResolver) FindWorktreeRoot(ctx context.Context, startDirectory string) (string, error) {
+	worktreeRoot, err := resolver.gitRevParse(ctx, startDirectory, "--show-toplevel")
 	if err != nil {
 		if isNotAGitRepositoryError(err) {
 			return "", ErrWorktreeRootNotFound
@@ -41,10 +41,10 @@ func (resolver *RootResolver) FindWorktreeRoot(startDirectory string) (string, e
 	return filepath.Clean(worktreeRoot), nil
 }
 
-func (resolver *RootResolver) FindPrimaryWorktreeRoot(worktreeRoot string) (string, bool) {
-	commonGitDirectoryPath, err := resolver.gitRevParse(worktreeRoot, "--git-common-dir")
+func (resolver *RootResolver) FindPrimaryWorktreeRoot(ctx context.Context, worktreeRoot string) (string, error) {
+	commonGitDirectoryPath, err := resolver.gitRevParse(ctx, worktreeRoot, "--git-common-dir")
 	if err != nil {
-		return "", false
+		return "", fmt.Errorf("git rev-parse --git-common-dir: %w", err)
 	}
 
 	if !filepath.IsAbs(commonGitDirectoryPath) {
@@ -53,15 +53,20 @@ func (resolver *RootResolver) FindPrimaryWorktreeRoot(worktreeRoot string) (stri
 	commonGitDirectoryPath = filepath.Clean(commonGitDirectoryPath)
 
 	if filepath.Base(commonGitDirectoryPath) != gitMetadataName {
-		return "", false
+		return "", fmt.Errorf("common git directory %q does not end with %q", commonGitDirectoryPath, gitMetadataName)
 	}
 
-	return filepath.Dir(commonGitDirectoryPath), true
+	return filepath.Dir(commonGitDirectoryPath), nil
 }
 
-func (resolver *RootResolver) gitRevParse(directory string, arguments ...string) (string, error) {
+func (resolver *RootResolver) gitRevParse(ctx context.Context, directory string, arguments ...string) (string, error) {
+	normalizedContext := ctx
+	if normalizedContext == nil {
+		normalizedContext = context.Background()
+	}
+
 	commandArguments := append([]string{"-C", directory, "rev-parse"}, arguments...)
-	stdout, _, err := resolver.runner.Run(context.Background(), commandArguments...)
+	stdout, _, err := resolver.runner.Run(normalizedContext, commandArguments...)
 	if err != nil {
 		return "", err
 	}

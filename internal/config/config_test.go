@@ -3,6 +3,7 @@ package config_test
 import (
 	"testing"
 
+	"github.com/apzelos/zw"
 	"github.com/apzelos/zw/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -93,21 +94,21 @@ func Test_MergeLayerConfigs(t *testing.T) {
 
 	t.Run("should keep lower-priority worktree layout when higher-priority layer does not set it", func(t *testing.T) {
 		runtimeConfig := config.MergeLayerConfigs(
-			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(config.WorktreeLayoutSibling)}},
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(zw.WorktreeLayoutSibling)}},
 			config.LayerConfig{},
 		)
 
-		assert.Equal(t, config.WorktreeLayoutSibling, runtimeConfig.Worktree.Layout)
+		assert.Equal(t, zw.WorktreeLayoutSibling, runtimeConfig.Worktree.Layout)
 	})
 
 	t.Run("should apply last non-nil worktree layout across layers", func(t *testing.T) {
 		runtimeConfig := config.MergeLayerConfigs(
-			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(config.WorktreeLayoutSibling)}},
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(zw.WorktreeLayoutSibling)}},
 			config.LayerConfig{},
-			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(config.WorktreeLayoutSubdir)}},
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(zw.WorktreeLayoutSubdir)}},
 		)
 
-		assert.Equal(t, config.WorktreeLayoutSubdir, runtimeConfig.Worktree.Layout)
+		assert.Equal(t, zw.WorktreeLayoutSubdir, runtimeConfig.Worktree.Layout)
 	})
 }
 
@@ -135,7 +136,7 @@ func Test_ValidateRuntimeMatchStrategy(t *testing.T) {
 
 func Test_ValidateRuntimeWorktreeLayout(t *testing.T) {
 	t.Run("should accept supported runtime worktree layout", func(t *testing.T) {
-		err := config.ValidateRuntimeWorktreeLayout(config.WorktreeLayoutSibling)
+		err := config.ValidateRuntimeWorktreeLayout(zw.WorktreeLayoutSibling)
 
 		assert.NoError(t, err)
 	})
@@ -147,7 +148,7 @@ func Test_ValidateRuntimeWorktreeLayout(t *testing.T) {
 	})
 
 	t.Run("should return error when runtime worktree layout is unsupported", func(t *testing.T) {
-		err := config.ValidateRuntimeWorktreeLayout(config.WorktreeLayout("unsupported"))
+		err := config.ValidateRuntimeWorktreeLayout(zw.WorktreeLayout("unsupported"))
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "unsupported runtime worktree layout")
@@ -183,14 +184,14 @@ func Test_ParseWorktreeLayout(t *testing.T) {
 		layout, err := config.ParseWorktreeLayout("sibling")
 
 		assert.NoError(t, err)
-		assert.Equal(t, config.WorktreeLayoutSibling, layout)
+		assert.Equal(t, zw.WorktreeLayoutSibling, layout)
 	})
 
 	t.Run("should normalize worktree layout input", func(t *testing.T) {
 		layout, err := config.ParseWorktreeLayout("  SuBdIr  ")
 
 		assert.NoError(t, err)
-		assert.Equal(t, config.WorktreeLayoutSubdir, layout)
+		assert.Equal(t, zw.WorktreeLayoutSubdir, layout)
 	})
 
 	t.Run("should return error when worktree layout is invalid", func(t *testing.T) {
@@ -210,6 +211,6 @@ func matchStrategyPointer(value config.MatchStrategy) *config.MatchStrategy {
 	return &value
 }
 
-func worktreeLayoutPointer(value config.WorktreeLayout) *config.WorktreeLayout {
+func worktreeLayoutPointer(value zw.WorktreeLayout) *zw.WorktreeLayout {
 	return &value
 }
