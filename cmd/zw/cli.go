@@ -7,6 +7,7 @@ import (
 	"github.com/apzelos/zw/internal/command"
 	"github.com/apzelos/zw/internal/config"
 	"github.com/apzelos/zw/internal/git"
+	"github.com/apzelos/zw/internal/prompt"
 	"github.com/spf13/cobra"
 )
 
@@ -34,13 +35,22 @@ func buildCLI() (*cobra.Command, error) {
 			return "", fmt.Errorf("build runtime matcher: %w", err)
 		}
 
+		genericPrompter, err := prompt.New(prompt.Deps{Input: cmd.InOrStdin(), Output: cmd.ErrOrStderr()})
+		if err != nil {
+			return "", fmt.Errorf("create generic prompter: %w", err)
+		}
+
 		handler, err := command.NewRootHandler(command.RootHandlerDeps{
 			CandidateListers: []command.CandidateLister{
 				gitClient.ListWorktrees,
 				gitClient.ListLocalBranches,
 				gitClient.ListRemoteBranches,
 			},
-			Matcher: runtimeMatcher,
+			Matcher:                 runtimeMatcher,
+			Prompter:                genericPrompter,
+			WorktreeCreator:         gitClient,
+			WorktreeLayoutPersister: rt,
+			WorktreeLayout:          runtimeConfig.Worktree.Layout,
 		})
 		if err != nil {
 			return "", fmt.Errorf("create root handler: %w", err)

@@ -7,9 +7,12 @@ import (
 
 	"github.com/apzelos/zw"
 	"github.com/apzelos/zw/internal/command"
+	"github.com/apzelos/zw/internal/prompt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+const defaultCreatedBranchWorktreePath = "/tmp/zw-created-branch-worktree"
 
 func Test_NewRootHandler(t *testing.T) {
 	t.Run("should return constructor error when candidate listers dependency is missing", func(t *testing.T) {
@@ -27,6 +30,60 @@ func Test_NewRootHandler(t *testing.T) {
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "matcher is required")
+		assert.Nil(t, handler)
+	})
+
+	t.Run("should return constructor error when prompter dependency is missing", func(t *testing.T) {
+		handler, err := command.NewRootHandler(command.RootHandlerDeps{
+			CandidateListers:        []command.CandidateLister{stubCandidateListFunc(nil, nil, nil)},
+			Matcher:                 &stubRootMatcher{},
+			WorktreeCreator:         &stubBranchWorktreeCreator{},
+			WorktreeLayoutPersister: &stubWorktreeLayoutPersister{},
+		})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "prompter is required")
+		assert.Nil(t, handler)
+	})
+
+	t.Run("should return constructor error when branch worktree creator dependency is missing", func(t *testing.T) {
+		handler, err := command.NewRootHandler(command.RootHandlerDeps{
+			CandidateListers:        []command.CandidateLister{stubCandidateListFunc(nil, nil, nil)},
+			Matcher:                 &stubRootMatcher{},
+			Prompter:                &stubBranchPrompter{},
+			WorktreeLayoutPersister: &stubWorktreeLayoutPersister{},
+		})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "worktree creator is required")
+		assert.Nil(t, handler)
+	})
+
+	t.Run("should return constructor error when worktree layout persister dependency is missing", func(t *testing.T) {
+		handler, err := command.NewRootHandler(command.RootHandlerDeps{
+			CandidateListers: []command.CandidateLister{stubCandidateListFunc(nil, nil, nil)},
+			Matcher:          &stubRootMatcher{},
+			Prompter:         &stubBranchPrompter{},
+			WorktreeCreator:  &stubBranchWorktreeCreator{},
+		})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "worktree layout persister is required")
+		assert.Nil(t, handler)
+	})
+
+	t.Run("should return constructor error when worktree layout is unsupported", func(t *testing.T) {
+		handler, err := command.NewRootHandler(command.RootHandlerDeps{
+			CandidateListers:        []command.CandidateLister{stubCandidateListFunc(nil, nil, nil)},
+			Matcher:                 &stubRootMatcher{},
+			Prompter:                &stubBranchPrompter{},
+			WorktreeCreator:         &stubBranchWorktreeCreator{},
+			WorktreeLayoutPersister: &stubWorktreeLayoutPersister{},
+			WorktreeLayout:          zw.WorktreeLayout("unsupported"),
+		})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "unsupported root handler worktree layout")
 		assert.Nil(t, handler)
 	})
 }
@@ -142,12 +199,12 @@ func Test_RootHandler_Handle(t *testing.T) {
 		assert.Empty(t, target)
 	})
 
-	t.Run("should return highest scored match when best score is unique", func(t *testing.T) {
+	t.Run("should return highest scored worktree match when best score is unique", func(t *testing.T) {
 		handler := mustNewRootHandler(t, command.RootHandlerDeps{
 			CandidateListers: []command.CandidateLister{stubCandidateListFunc([]zw.Candidate{{Display: "main", Target: "/tmp/zw-main"}, {Display: "my-feature", Target: "/tmp/zw-my-feature"}}, nil, nil)},
 			Matcher: &stubRootMatcher{matches: []zw.Candidate{
-				{Display: "main", Target: "/tmp/zw-main", Score: 10},
-				{Display: "my-feature", Target: "/tmp/zw-my-feature", Score: 20},
+				{Type: zw.CandidateTypeWorktree, Display: "main", Target: "/tmp/zw-main", Score: 10},
+				{Type: zw.CandidateTypeWorktree, Display: "my-feature", Target: "/tmp/zw-my-feature", Score: 20},
 			}},
 		})
 
@@ -157,20 +214,214 @@ func Test_RootHandler_Handle(t *testing.T) {
 		assert.Equal(t, "/tmp/zw-my-feature", target)
 	})
 
-	t.Run("should return branch target when top match is a branch candidate", func(t *testing.T) {
+	t.Run("should create worktree when top match is a local branch candidate", func(t *testing.T) {
+		branchPrompter := &stubBranchPrompter{confirmResponse: true}
+		branchCreator := &stubBranchWorktreeCreator{worktreePath: "/tmp/zw-feature-login"}
+		layoutPersister := &stubWorktreeLayoutPersister{}
+
 		handler := mustNewRootHandler(t, command.RootHandlerDeps{
-			CandidateListers: []command.CandidateLister{stubCandidateListFunc([]zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login"}}, nil, nil)},
-			Matcher:          &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login", Score: 50}}},
+			CandidateListers:        []command.CandidateLister{stubCandidateListFunc([]zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login"}}, nil, nil)},
+			Matcher:                 &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login", Score: 50}}},
+			Prompter:                branchPrompter,
+			WorktreeCreator:         branchCreator,
+			WorktreeLayoutPersister: layoutPersister,
+			WorktreeLayout:          zw.WorktreeLayoutSibling,
 		})
 
 		target, err := handler.Handle(t.Context(), "feature/login")
 
 		require.NoError(t, err)
-		assert.Equal(t, "feature/login", target)
+		assert.Equal(t, "/tmp/zw-feature-login", target)
+		assert.True(t, branchPrompter.confirmCalled)
+		assert.Equal(t, prompt.ConfirmPrompt{Message: "Create worktree for feature/login?", DefaultYes: true}, branchPrompter.receivedConfirmPrompt)
+		assert.False(t, branchPrompter.selectOneCalled)
+		assert.True(t, branchCreator.called)
+		assert.Equal(t, zw.WorktreeLayoutSibling, branchCreator.receivedLayout)
+		assert.False(t, layoutPersister.called)
+	})
+
+	t.Run("should return error when branch worktree creation is declined", func(t *testing.T) {
+		branchPrompter := &stubBranchPrompter{confirmResponse: false}
+		branchCreator := &stubBranchWorktreeCreator{worktreePath: "/tmp/zw-feature-login"}
+
+		handler := mustNewRootHandler(t, command.RootHandlerDeps{
+			CandidateListers:        []command.CandidateLister{stubCandidateListFunc([]zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login"}}, nil, nil)},
+			Matcher:                 &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login", Score: 50}}},
+			Prompter:                branchPrompter,
+			WorktreeCreator:         branchCreator,
+			WorktreeLayoutPersister: &stubWorktreeLayoutPersister{},
+		})
+
+		target, err := handler.Handle(t.Context(), "feature/login")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, `worktree creation declined for branch "feature/login"`)
+		assert.Empty(t, target)
+		assert.False(t, branchCreator.called)
+	})
+
+	t.Run("should return error when create-worktree confirmation fails", func(t *testing.T) {
+		promptErr := errors.New("interactive prompt failed")
+		branchPrompter := &stubBranchPrompter{confirmErr: promptErr}
+
+		handler := mustNewRootHandler(t, command.RootHandlerDeps{
+			CandidateListers:        []command.CandidateLister{stubCandidateListFunc([]zw.Candidate{{Type: zw.CandidateTypeRemoteBranch, Display: "origin/feature/login", Target: "origin/feature/login", CollisionKey: "feature/login"}}, nil, nil)},
+			Matcher:                 &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeRemoteBranch, Display: "origin/feature/login", Target: "origin/feature/login", CollisionKey: "feature/login", Score: 60}}},
+			Prompter:                branchPrompter,
+			WorktreeCreator:         &stubBranchWorktreeCreator{worktreePath: "/tmp/zw-feature-login"},
+			WorktreeLayoutPersister: &stubWorktreeLayoutPersister{},
+		})
+
+		target, err := handler.Handle(t.Context(), "feature/login")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, `confirm worktree creation for branch "origin/feature/login"`)
+		assert.ErrorIs(t, err, promptErr)
+		assert.Empty(t, target)
+		assert.Equal(t, prompt.ConfirmPrompt{Message: "Create worktree for origin/feature/login?", DefaultYes: true}, branchPrompter.receivedConfirmPrompt)
+	})
+
+	t.Run("should prompt for layout and persist it when layout is unresolved", func(t *testing.T) {
+		branchPrompter := &stubBranchPrompter{confirmResponse: true, selectedValue: string(zw.WorktreeLayoutSubdir)}
+		branchCreator := &stubBranchWorktreeCreator{worktreePath: "/tmp/zw-feature-login"}
+		layoutPersister := &stubWorktreeLayoutPersister{}
+
+		handler := mustNewRootHandler(t, command.RootHandlerDeps{
+			CandidateListers:        []command.CandidateLister{stubCandidateListFunc([]zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login"}}, nil, nil)},
+			Matcher:                 &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login", Score: 50}}},
+			Prompter:                branchPrompter,
+			WorktreeCreator:         branchCreator,
+			WorktreeLayoutPersister: layoutPersister,
+		})
+
+		target, err := handler.Handle(t.Context(), "feature/login")
+
+		require.NoError(t, err)
+		assert.Equal(t, "/tmp/zw-feature-login", target)
+		assert.True(t, branchPrompter.selectOneCalled)
+		assert.Equal(t, prompt.SelectOnePrompt{
+			Title: "Choose layout:",
+			Options: []prompt.SelectOneOption{
+				{Value: "sibling", Label: "sibling"},
+				{Value: "subdir", Label: "subdir"},
+			},
+		}, branchPrompter.receivedSelectOnePrompt)
+		assert.True(t, layoutPersister.called)
+		assert.Equal(t, zw.WorktreeLayoutSubdir, layoutPersister.persistedLayout)
+		assert.Equal(t, zw.WorktreeLayoutSubdir, branchCreator.receivedLayout)
+	})
+
+	t.Run("should return error when selecting layout fails", func(t *testing.T) {
+		selectOneErr := errors.New("layout prompt failed")
+		branchPrompter := &stubBranchPrompter{confirmResponse: true, selectOneErr: selectOneErr}
+
+		handler := mustNewRootHandler(t, command.RootHandlerDeps{
+			CandidateListers:        []command.CandidateLister{stubCandidateListFunc([]zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login"}}, nil, nil)},
+			Matcher:                 &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login", Score: 50}}},
+			Prompter:                branchPrompter,
+			WorktreeCreator:         &stubBranchWorktreeCreator{worktreePath: "/tmp/zw-feature-login"},
+			WorktreeLayoutPersister: &stubWorktreeLayoutPersister{},
+		})
+
+		target, err := handler.Handle(t.Context(), "feature/login")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "select worktree layout")
+		assert.ErrorIs(t, err, selectOneErr)
+		assert.Empty(t, target)
+	})
+
+	t.Run("should return error when selected layout is empty", func(t *testing.T) {
+		branchPrompter := &stubBranchPrompter{confirmResponse: true, selectedValue: ""}
+
+		handler := mustNewRootHandler(t, command.RootHandlerDeps{
+			CandidateListers:        []command.CandidateLister{stubCandidateListFunc([]zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login"}}, nil, nil)},
+			Matcher:                 &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login", Score: 50}}},
+			Prompter:                branchPrompter,
+			WorktreeCreator:         &stubBranchWorktreeCreator{worktreePath: "/tmp/zw-feature-login"},
+			WorktreeLayoutPersister: &stubWorktreeLayoutPersister{},
+		})
+
+		target, err := handler.Handle(t.Context(), "feature/login")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "selected worktree layout is required")
+		assert.Empty(t, target)
+	})
+
+	t.Run("should return error when selected layout is unsupported", func(t *testing.T) {
+		branchPrompter := &stubBranchPrompter{confirmResponse: true, selectedValue: "unsupported"}
+
+		handler := mustNewRootHandler(t, command.RootHandlerDeps{
+			CandidateListers:        []command.CandidateLister{stubCandidateListFunc([]zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login"}}, nil, nil)},
+			Matcher:                 &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login", Score: 50}}},
+			Prompter:                branchPrompter,
+			WorktreeCreator:         &stubBranchWorktreeCreator{worktreePath: "/tmp/zw-feature-login"},
+			WorktreeLayoutPersister: &stubWorktreeLayoutPersister{},
+		})
+
+		target, err := handler.Handle(t.Context(), "feature/login")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "unsupported root handler worktree layout")
+		assert.Empty(t, target)
+	})
+
+	t.Run("should return error when persisting selected layout fails", func(t *testing.T) {
+		persistErr := errors.New("cannot write local config")
+		layoutPersister := &stubWorktreeLayoutPersister{err: persistErr}
+
+		handler := mustNewRootHandler(t, command.RootHandlerDeps{
+			CandidateListers:        []command.CandidateLister{stubCandidateListFunc([]zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login"}}, nil, nil)},
+			Matcher:                 &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login", Score: 50}}},
+			Prompter:                &stubBranchPrompter{confirmResponse: true, selectedValue: string(zw.WorktreeLayoutSibling)},
+			WorktreeCreator:         &stubBranchWorktreeCreator{worktreePath: "/tmp/zw-feature-login"},
+			WorktreeLayoutPersister: layoutPersister,
+		})
+
+		target, err := handler.Handle(t.Context(), "feature/login")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "persist local worktree layout")
+		assert.ErrorIs(t, err, persistErr)
+		assert.Empty(t, target)
+	})
+
+	t.Run("should return error when creating branch worktree fails", func(t *testing.T) {
+		createErr := errors.New("git worktree add failed")
+
+		handler := mustNewRootHandler(t, command.RootHandlerDeps{
+			CandidateListers:        []command.CandidateLister{stubCandidateListFunc([]zw.Candidate{{Type: zw.CandidateTypeRemoteBranch, Display: "origin/feature/login", Target: "origin/feature/login", CollisionKey: "feature/login"}}, nil, nil)},
+			Matcher:                 &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeRemoteBranch, Display: "origin/feature/login", Target: "origin/feature/login", CollisionKey: "feature/login", Score: 90}}},
+			Prompter:                &stubBranchPrompter{confirmResponse: true},
+			WorktreeCreator:         &stubBranchWorktreeCreator{err: createErr},
+			WorktreeLayoutPersister: &stubWorktreeLayoutPersister{},
+			WorktreeLayout:          zw.WorktreeLayoutSibling,
+		})
+
+		target, err := handler.Handle(t.Context(), "feature/login")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, `create worktree for branch "origin/feature/login"`)
+		assert.ErrorIs(t, err, createErr)
+		assert.Empty(t, target)
+	})
+
+	t.Run("should return clear error when top match has unsupported candidate type", func(t *testing.T) {
+		handler := mustNewRootHandler(t, command.RootHandlerDeps{
+			CandidateListers: []command.CandidateLister{stubCandidateListFunc([]zw.Candidate{{Type: zw.CandidateType("unsupported"), Target: "value"}}, nil, nil)},
+			Matcher:          &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateType("unsupported"), Target: "value", Score: 1}}},
+		})
+
+		target, err := handler.Handle(t.Context(), "value")
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "unsupported candidate type")
+		assert.Empty(t, target)
 	})
 
 	t.Run("should normalize query input before passing it to matcher", func(t *testing.T) {
-		matcher := &stubRootMatcher{matches: []zw.Candidate{{Target: "/tmp/zw-main", Score: 1}}}
+		matcher := &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeWorktree, Target: "/tmp/zw-main", Score: 1}}}
 		handler := mustNewRootHandler(t, command.RootHandlerDeps{
 			CandidateListers: []command.CandidateLister{stubCandidateListFunc([]zw.Candidate{{Display: "main", Target: "/tmp/zw-main"}}, nil, nil)},
 			Matcher:          matcher,
@@ -184,7 +435,7 @@ func Test_RootHandler_Handle(t *testing.T) {
 	})
 
 	t.Run("should merge candidates from candidate listers in priority order", func(t *testing.T) {
-		matcher := &stubRootMatcher{matches: []zw.Candidate{{Target: "/Users/me/src/zw-main", Score: 1}}}
+		matcher := &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeWorktree, Target: "/Users/me/src/zw-main", Score: 1}}}
 		handler := mustNewRootHandler(t, command.RootHandlerDeps{
 			CandidateListers: []command.CandidateLister{
 				stubCandidateListFunc([]zw.Candidate{{Type: zw.CandidateTypeWorktree, Display: "main", Target: "/Users/me/src/zw-main", CollisionKey: "main"}}, nil, nil),
@@ -206,7 +457,7 @@ func Test_RootHandler_Handle(t *testing.T) {
 	})
 
 	t.Run("should filter lower-priority collisions and prefer local over remote candidates", func(t *testing.T) {
-		matcher := &stubRootMatcher{matches: []zw.Candidate{{Target: "/Users/me/src/zw-main", Score: 1}}}
+		matcher := &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeWorktree, Target: "/Users/me/src/zw-main", Score: 1}}}
 		handler := mustNewRootHandler(t, command.RootHandlerDeps{
 			CandidateListers: []command.CandidateLister{
 				stubCandidateListFunc([]zw.Candidate{{Type: zw.CandidateTypeWorktree, Display: "main", Target: "/Users/me/src/zw-main", CollisionKey: "main"}}, nil, nil),
@@ -235,7 +486,7 @@ func Test_RootHandler_Handle(t *testing.T) {
 	})
 
 	t.Run("should preserve same-priority candidates that share collision keys", func(t *testing.T) {
-		matcher := &stubRootMatcher{matches: []zw.Candidate{{Target: "origin/main", Score: 1}}}
+		matcher := &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeRemoteBranch, Target: "origin/main", CollisionKey: "main", Score: 1}}}
 		handler := mustNewRootHandler(t, command.RootHandlerDeps{
 			CandidateListers: []command.CandidateLister{
 				stubCandidateListFunc(nil, nil, nil),
@@ -251,7 +502,7 @@ func Test_RootHandler_Handle(t *testing.T) {
 		target, err := handler.Handle(t.Context(), "main")
 
 		require.NoError(t, err)
-		assert.Equal(t, "origin/main", target)
+		assert.Equal(t, defaultCreatedBranchWorktreePath, target)
 		assert.Equal(t, []zw.Candidate{
 			{Type: zw.CandidateTypeRemoteBranch, Display: "origin/main", Target: "origin/main", CollisionKey: "main"},
 			{Type: zw.CandidateTypeRemoteBranch, Display: "upstream/main", Target: "upstream/main", CollisionKey: "main"},
@@ -259,7 +510,7 @@ func Test_RootHandler_Handle(t *testing.T) {
 	})
 
 	t.Run("should deduplicate candidates with identical type and target", func(t *testing.T) {
-		matcher := &stubRootMatcher{matches: []zw.Candidate{{Target: "feature/login", Score: 1}}}
+		matcher := &stubRootMatcher{matches: []zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Target: "feature/login", CollisionKey: "feature/login", Score: 1}}}
 		handler := mustNewRootHandler(t, command.RootHandlerDeps{
 			CandidateListers: []command.CandidateLister{
 				stubCandidateListFunc([]zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login", CollisionKey: "feature/login"}}, nil, nil),
@@ -271,7 +522,7 @@ func Test_RootHandler_Handle(t *testing.T) {
 		target, err := handler.Handle(t.Context(), "feature/login")
 
 		require.NoError(t, err)
-		assert.Equal(t, "feature/login", target)
+		assert.Equal(t, defaultCreatedBranchWorktreePath, target)
 		assert.Equal(t, []zw.Candidate{{Type: zw.CandidateTypeLocalBranch, Display: "feature/login", Target: "feature/login", CollisionKey: "feature/login"}}, matcher.receivedResults)
 	})
 }
@@ -308,8 +559,94 @@ func (matcher *stubRootMatcher) Match(_ context.Context, candidates []zw.Candida
 	return matcher.matches, nil
 }
 
+type stubBranchPrompter struct {
+	confirmResponse bool
+	confirmErr      error
+	selectedValue   string
+	selectOneErr    error
+
+	confirmCalled           bool
+	selectOneCalled         bool
+	receivedConfirmPrompt   prompt.ConfirmPrompt
+	receivedSelectOnePrompt prompt.SelectOnePrompt
+}
+
+func (prompter *stubBranchPrompter) Confirm(_ context.Context, promptInput prompt.ConfirmPrompt) (bool, error) {
+	prompter.confirmCalled = true
+	prompter.receivedConfirmPrompt = promptInput
+
+	if prompter.confirmErr != nil {
+		return false, prompter.confirmErr
+	}
+
+	return prompter.confirmResponse, nil
+}
+
+func (prompter *stubBranchPrompter) SelectOne(_ context.Context, promptInput prompt.SelectOnePrompt) (string, error) {
+	prompter.selectOneCalled = true
+	prompter.receivedSelectOnePrompt = promptInput
+
+	if prompter.selectOneErr != nil {
+		return "", prompter.selectOneErr
+	}
+
+	return prompter.selectedValue, nil
+}
+
+type stubBranchWorktreeCreator struct {
+	worktreePath      string
+	err               error
+	called            bool
+	receivedCandidate zw.Candidate
+	receivedLayout    zw.WorktreeLayout
+}
+
+func (creator *stubBranchWorktreeCreator) CreateWorktreeForBranchCandidate(_ context.Context, candidate zw.Candidate, layout zw.WorktreeLayout) (string, error) {
+	creator.called = true
+	creator.receivedCandidate = candidate
+	creator.receivedLayout = layout
+
+	if creator.err != nil {
+		return "", creator.err
+	}
+
+	return creator.worktreePath, nil
+}
+
+type stubWorktreeLayoutPersister struct {
+	err             error
+	called          bool
+	persistedLayout zw.WorktreeLayout
+}
+
+func (persister *stubWorktreeLayoutPersister) PersistLocalWorktreeLayout(layout zw.WorktreeLayout) error {
+	persister.called = true
+	persister.persistedLayout = layout
+
+	if persister.err != nil {
+		return persister.err
+	}
+
+	return nil
+}
+
 func mustNewRootHandler(t *testing.T, deps command.RootHandlerDeps) *command.RootHandler {
 	t.Helper()
+
+	if deps.Prompter == nil {
+		deps.Prompter = &stubBranchPrompter{
+			confirmResponse: true,
+			selectedValue:   string(zw.WorktreeLayoutSibling),
+		}
+	}
+
+	if deps.WorktreeCreator == nil {
+		deps.WorktreeCreator = &stubBranchWorktreeCreator{worktreePath: defaultCreatedBranchWorktreePath}
+	}
+
+	if deps.WorktreeLayoutPersister == nil {
+		deps.WorktreeLayoutPersister = &stubWorktreeLayoutPersister{}
+	}
 
 	handler, err := command.NewRootHandler(deps)
 	require.NoError(t, err)

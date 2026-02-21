@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/apzelos/zw/internal/prompt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -107,6 +108,23 @@ func Test_BuildCLI(t *testing.T) {
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "no worktree matches query \"version\"")
+		assert.Empty(t, stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should return explicit error when branch match requires interactive prompt in non-interactive mode", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		runGitCommand(t, repositoryRoot, "-c", "user.name=CLI Test", "-c", "user.email=cli-test@example.com", "commit", "--allow-empty", "-m", "init")
+		runGitCommand(t, repositoryRoot, "branch", "feature/login")
+		setWorkingDirectory(t, repositoryRoot)
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "feature/login")
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, prompt.ErrInteractivePromptRequired)
 		assert.Empty(t, stdout)
 		assert.Empty(t, stderr)
 	})

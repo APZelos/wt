@@ -7,6 +7,12 @@ import (
 	"strings"
 
 	"github.com/apzelos/zw"
+	"github.com/apzelos/zw/internal/prompt"
+)
+
+const (
+	confirmCreateWorktreeMessageFormat = "Create worktree for %s?"
+	selectWorktreeLayoutTitle          = "Choose layout:"
 )
 
 type CandidateLister func(ctx context.Context) ([]zw.Candidate, error)
@@ -15,14 +21,35 @@ type Matcher interface {
 	Match(ctx context.Context, candidates []zw.Candidate, query string) ([]zw.Candidate, error)
 }
 
+type Prompter interface {
+	Confirm(ctx context.Context, promptInput prompt.ConfirmPrompt) (bool, error)
+	SelectOne(ctx context.Context, promptInput prompt.SelectOnePrompt) (string, error)
+}
+
+type WorktreeCreator interface {
+	CreateWorktreeForBranchCandidate(ctx context.Context, candidate zw.Candidate, layout zw.WorktreeLayout) (string, error)
+}
+
+type WorktreeLayoutPersister interface {
+	PersistLocalWorktreeLayout(layout zw.WorktreeLayout) error
+}
+
 type RootHandler struct {
-	candidateListers []CandidateLister
-	matcher          Matcher
+	candidateListers        []CandidateLister
+	matcher                 Matcher
+	prompter                Prompter
+	worktreeCreator         WorktreeCreator
+	worktreeLayoutPersister WorktreeLayoutPersister
+	resolvedWorktreeLayout  zw.WorktreeLayout
 }
 
 type RootHandlerDeps struct {
-	CandidateListers []CandidateLister
-	Matcher          Matcher
+	CandidateListers        []CandidateLister
+	Matcher                 Matcher
+	Prompter                Prompter
+	WorktreeCreator         WorktreeCreator
+	WorktreeLayoutPersister WorktreeLayoutPersister
+	WorktreeLayout          zw.WorktreeLayout
 }
 
 func NewRootHandler(deps RootHandlerDeps) (*RootHandler, error) {
@@ -34,7 +61,30 @@ func NewRootHandler(deps RootHandlerDeps) (*RootHandler, error) {
 		return nil, errors.New("matcher is required")
 	}
 
-	return &RootHandler{candidateListers: deps.CandidateListers, matcher: deps.Matcher}, nil
+	if deps.Prompter == nil {
+		return nil, errors.New("prompter is required")
+	}
+
+	if deps.WorktreeCreator == nil {
+		return nil, errors.New("worktree creator is required")
+	}
+
+	if deps.WorktreeLayoutPersister == nil {
+		return nil, errors.New("worktree layout persister is required")
+	}
+
+	if err := validateRootHandlerWorktreeLayout(deps.WorktreeLayout); err != nil {
+		return nil, err
+	}
+
+	return &RootHandler{
+		candidateListers:        deps.CandidateListers,
+		matcher:                 deps.Matcher,
+		prompter:                deps.Prompter,
+		worktreeCreator:         deps.WorktreeCreator,
+		worktreeLayoutPersister: deps.WorktreeLayoutPersister,
+		resolvedWorktreeLayout:  deps.WorktreeLayout,
+	}, nil
 }
 
 func (handler *RootHandler) Handle(ctx context.Context, queryInput string) (string, error) {
@@ -62,7 +112,83 @@ func (handler *RootHandler) Handle(ctx context.Context, queryInput string) (stri
 		return "", fmt.Errorf("multiple worktrees match query %q", query)
 	}
 
-	return topMatches[0].Target, nil
+	topMatch := topMatches[0]
+
+	switch topMatch.Type {
+	case zw.CandidateTypeWorktree:
+		return topMatch.Target, nil
+	case zw.CandidateTypeLocalBranch, zw.CandidateTypeRemoteBranch:
+		return handler.handleBranchTopMatch(ctx, topMatch)
+	default:
+		return "", fmt.Errorf("unsupported candidate type %q", topMatch.Type)
+	}
+}
+
+func (handler *RootHandler) handleBranchTopMatch(ctx context.Context, branchCandidate zw.Candidate) (string, error) {
+	shouldCreateWorktree, err := handler.prompter.Confirm(ctx, prompt.ConfirmPrompt{
+		Message:    fmt.Sprintf(confirmCreateWorktreeMessageFormat, branchCandidateDisplay(branchCandidate)),
+		DefaultYes: true,
+	})
+	if err != nil {
+		return "", fmt.Errorf("confirm worktree creation for branch %q: %w", branchCandidateDisplay(branchCandidate), err)
+	}
+
+	if !shouldCreateWorktree {
+		return "", fmt.Errorf("worktree creation declined for branch %q", branchCandidateDisplay(branchCandidate))
+	}
+
+	worktreeLayout, err := handler.resolveWorktreeLayout(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	worktreePath, err := handler.worktreeCreator.CreateWorktreeForBranchCandidate(ctx, branchCandidate, worktreeLayout)
+	if err != nil {
+		return "", fmt.Errorf("create worktree for branch %q: %w", branchCandidateDisplay(branchCandidate), err)
+	}
+
+	return worktreePath, nil
+}
+
+func (handler *RootHandler) resolveWorktreeLayout(ctx context.Context) (zw.WorktreeLayout, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+
+	if handler.resolvedWorktreeLayout != "" {
+		return handler.resolvedWorktreeLayout, nil
+	}
+
+	selectedLayoutValue, err := handler.prompter.SelectOne(ctx, prompt.SelectOnePrompt{
+		Title: selectWorktreeLayoutTitle,
+		Options: []prompt.SelectOneOption{
+			{Value: string(zw.WorktreeLayoutSibling), Label: string(zw.WorktreeLayoutSibling)},
+			{Value: string(zw.WorktreeLayoutSubdir), Label: string(zw.WorktreeLayoutSubdir)},
+		},
+	})
+	if err != nil {
+		return "", fmt.Errorf("select worktree layout: %w", err)
+	}
+
+	selectedLayoutValue = strings.TrimSpace(selectedLayoutValue)
+	worktreeLayout := zw.WorktreeLayout(selectedLayoutValue)
+
+	if worktreeLayout == "" {
+		return "", errors.New("selected worktree layout is required")
+	}
+
+	if err := validateRootHandlerWorktreeLayout(worktreeLayout); err != nil {
+		return "", err
+	}
+
+	err = handler.worktreeLayoutPersister.PersistLocalWorktreeLayout(worktreeLayout)
+	if err != nil {
+		return "", fmt.Errorf("persist local worktree layout: %w", err)
+	}
+
+	handler.resolvedWorktreeLayout = worktreeLayout
+
+	return worktreeLayout, nil
 }
 
 func listCandidates(ctx context.Context, candidateListers []CandidateLister) ([]zw.Candidate, error) {
@@ -151,4 +277,22 @@ func candidateIdentityKey(candidate zw.Candidate) string {
 
 func normalizeRootQueryInput(input string) string {
 	return strings.TrimSpace(input)
+}
+
+func validateRootHandlerWorktreeLayout(layout zw.WorktreeLayout) error {
+	switch layout {
+	case "", zw.WorktreeLayoutSibling, zw.WorktreeLayoutSubdir:
+		return nil
+	default:
+		return fmt.Errorf("unsupported root handler worktree layout %q", layout)
+	}
+}
+
+func branchCandidateDisplay(candidate zw.Candidate) string {
+	candidateDisplay := strings.TrimSpace(candidate.Display)
+	if candidateDisplay != "" {
+		return candidateDisplay
+	}
+
+	return strings.TrimSpace(candidate.Target)
 }
