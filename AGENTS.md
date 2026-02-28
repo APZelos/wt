@@ -1,5 +1,7 @@
 # AGENTS.md
 
+This is a greenfield, unreleased project without any users in the stage of local development. Breaking changes without any migration strategy or backwards compatibility support are totally fine.
+
 ## Validations
 
 Your changes should be accompanied by the appropriate validations that ensure that the intended behavior/functionality behaves as expected both on happy and unhappy paths.
