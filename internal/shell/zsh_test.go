@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apzelos/zw/internal/shell"
+	"github.com/apzelos/wt/internal/shell"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

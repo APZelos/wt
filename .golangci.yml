@@ -54,8 +54,8 @@ linters:
             - $all
           allow:
             - $gostd
-            - github.com/apzelos/zw
-            - github.com/apzelos/zw/
+            - github.com/apzelos/wt
+            - github.com/apzelos/wt/
             - github.com/charmbracelet/
             - github.com/mattn/go-isatty
             - github.com/pelletier/go-toml/v2

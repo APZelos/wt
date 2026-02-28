@@ -23,7 +23,7 @@ var ErrLoggerStateHomeUnavailable = errors.New("neither $XDG_STATE_HOME nor $HOM
 
 func DefaultPath() (string, error) {
 	if dir := os.Getenv("XDG_STATE_HOME"); dir != "" {
-		return filepath.Join(dir, "zw", "debug.log"), nil
+		return filepath.Join(dir, "wt", "debug.log"), nil
 	}
 
 	home := os.Getenv("HOME")
@@ -31,7 +31,7 @@ func DefaultPath() (string, error) {
 		return "", ErrLoggerStateHomeUnavailable
 	}
 
-	return filepath.Join(home, ".local", "state", "zw", "debug.log"), nil
+	return filepath.Join(home, ".local", "state", "wt", "debug.log"), nil
 }
 
 func New(path string) (*FileLogger, error) {
@@ -45,7 +45,7 @@ func New(path string) (*FileLogger, error) {
 		return nil, fmt.Errorf("opening log file: %w", err)
 	}
 
-	separator := fmt.Sprintf("================== zw session %s ==================\n", time.Now().UTC().Format(time.RFC3339))
+	separator := fmt.Sprintf("================== wt session %s ==================\n", time.Now().UTC().Format(time.RFC3339))
 	if _, err := file.WriteString(separator); err != nil {
 		_ = file.Close()
 		return nil, fmt.Errorf("writing session separator: %w", err)

@@ -6,15 +6,15 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/apzelos/zw"
+	"github.com/apzelos/wt"
 )
 
 type ExactMatcher struct {
-	logger zw.Logger
+	logger wt.Logger
 }
 
 type ExactMatcherDeps struct {
-	Logger zw.Logger
+	Logger wt.Logger
 }
 
 var ErrExactMatcherLoggerRequired = errors.New("logger is required")
@@ -28,7 +28,7 @@ func NewExactMatcher(deps ExactMatcherDeps) (*ExactMatcher, error) {
 	return matcher, nil
 }
 
-func (matcher *ExactMatcher) Match(ctx context.Context, candidates []zw.Candidate, query string) ([]zw.Candidate, error) {
+func (matcher *ExactMatcher) Match(ctx context.Context, candidates []wt.Candidate, query string) ([]wt.Candidate, error) {
 	if err := matcher.validate(); err != nil {
 		return nil, err
 	}
@@ -43,7 +43,7 @@ func (matcher *ExactMatcher) Match(ctx context.Context, candidates []zw.Candidat
 		return nil, nil
 	}
 
-	var matches []zw.Candidate
+	var matches []wt.Candidate
 
 	for _, candidate := range candidates {
 		if err := ctx.Err(); err != nil {

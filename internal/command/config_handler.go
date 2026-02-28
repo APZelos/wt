@@ -5,16 +5,16 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/apzelos/zw"
-	"github.com/apzelos/zw/internal/config"
+	"github.com/apzelos/wt"
+	"github.com/apzelos/wt/internal/config"
 )
 
 type ConfigHandler struct {
-	logger zw.Logger
+	logger wt.Logger
 }
 
 type ConfigHandlerDeps struct {
-	Logger zw.Logger
+	Logger wt.Logger
 }
 
 var ErrConfigHandlerLoggerRequired = errors.New("logger is required")

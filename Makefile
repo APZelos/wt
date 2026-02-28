@@ -8,7 +8,7 @@ lint:
 
 .PHONY: build
 build:
-	go build -o bin/zw ./cmd/zw
+	go build -o bin/wt ./cmd/wt
 
 .PHONY: test
 test:

@@ -9,12 +9,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/apzelos/zw"
+	"github.com/apzelos/wt"
 )
 
 var ErrMalformedWorktreePorcelain = errors.New("malformed git worktree porcelain output")
 
-func (client *Client) ListWorktrees(ctx context.Context) ([]zw.Candidate, error) {
+func (client *Client) ListWorktrees(ctx context.Context) ([]wt.Candidate, error) {
 	commandArgs := []string{"worktree", "list", "--porcelain"}
 	commandSummary := strings.Join(commandArgs, " ")
 
@@ -38,7 +38,7 @@ func (client *Client) ListWorktrees(ctx context.Context) ([]zw.Candidate, error)
 		return nil, err
 	}
 
-	candidates := make([]zw.Candidate, 0, len(worktreeList))
+	candidates := make([]wt.Candidate, 0, len(worktreeList))
 	for _, worktree := range worktreeList {
 		if strings.TrimSpace(worktree.Branch) == "" {
 			continue
@@ -47,16 +47,16 @@ func (client *Client) ListWorktrees(ctx context.Context) ([]zw.Candidate, error)
 		branchName := normalizeLocalBranchName(worktree.Branch)
 		directoryName := strings.TrimSpace(filepath.Base(strings.TrimSpace(worktree.Path)))
 
-		candidate := zw.Candidate{
-			Type:         zw.CandidateTypeWorktree,
+		candidate := wt.Candidate{
+			Type:         wt.CandidateTypeWorktree,
 			Display:      branchName,
 			Target:       worktree.Path,
 			CollisionKey: branchName,
 		}
 
 		candidate.AddTerms(
-			zw.MatchTerm{Value: branchName, Source: zw.MatchTermSourceBranch},
-			zw.MatchTerm{Value: directoryName, Source: zw.MatchTermSourceDirectory},
+			wt.MatchTerm{Value: branchName, Source: wt.MatchTermSourceBranch},
+			wt.MatchTerm{Value: directoryName, Source: wt.MatchTermSourceDirectory},
 		)
 
 		candidates = append(candidates, candidate)

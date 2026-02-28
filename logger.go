@@ -1,4 +1,4 @@
-package zw
+package wt
 
 // Logger is defined in the root package rather than at each consumer because it
 // is a cross-cutting concern: every service would declare the same two-method

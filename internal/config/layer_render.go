@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"fmt"
 
-	"github.com/apzelos/zw"
+	"github.com/apzelos/wt"
 	toml "github.com/pelletier/go-toml/v2"
 )
 
@@ -54,5 +54,5 @@ type matchLayerConfigPublicView struct {
 }
 
 type worktreeLayerConfigPublicView struct {
-	Layout zw.WorktreeLayout `toml:"layout"`
+	Layout wt.WorktreeLayout `toml:"layout"`
 }

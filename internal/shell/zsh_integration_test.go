@@ -9,16 +9,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apzelos/zw/internal/shell"
+	"github.com/apzelos/wt/internal/shell"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func Test_ZshInitIntegration(t *testing.T) {
-	t.Run("should define zw function in isolated zsh session", func(t *testing.T) {
+	t.Run("should define wt function in isolated zsh session", func(t *testing.T) {
 		harness := newZshIntegrationHarness(t)
 
-		stdout, stderr, err := harness.runNonTTY(`typeset -f zw >/dev/null`)
+		stdout, stderr, err := harness.runNonTTY(`typeset -f wt >/dev/null`)
 
 		require.NoError(t, err)
 		assert.Empty(t, stdout)
@@ -29,8 +29,8 @@ func Test_ZshInitIntegration(t *testing.T) {
 		harness := newZshIntegrationHarness(t)
 
 		output, err := harness.runTTY(t, strings.TrimSpace(`
-builtin cd -- "$ZW_START_DIR"
-captured="$(zw version)"
+builtin cd -- "$WT_START_DIR"
+captured="$(wt version)"
 exit_code=$?
 print "__STATUS__:${exit_code}"
 print "__PWD__:${PWD}"
@@ -47,8 +47,8 @@ print "__OUT__:${captured}"
 		harness := newZshIntegrationHarness(t)
 
 		output, err := harness.runTTY(t, strings.TrimSpace(`
-builtin cd -- "$ZW_START_DIR"
-zw navigate
+builtin cd -- "$WT_START_DIR"
+wt navigate
 exit_code=$?
 print "__STATUS__:${exit_code}"
 print "__PWD__:${PWD}"
@@ -63,8 +63,8 @@ print "__PWD__:${PWD}"
 		harness := newZshIntegrationHarness(t)
 
 		output, err := harness.runTTY(t, strings.TrimSpace(`
-builtin cd -- "$ZW_START_DIR"
-zw cancel
+builtin cd -- "$WT_START_DIR"
+wt cancel
 exit_code=$?
 print "__STATUS__:${exit_code}"
 print "__PWD__:${PWD}"
@@ -81,8 +81,8 @@ exit $exit_code
 		harness := newZshIntegrationHarness(t)
 
 		output, err := harness.runTTY(t, strings.TrimSpace(`
-builtin cd -- "$ZW_START_DIR"
-zw multiline
+builtin cd -- "$WT_START_DIR"
+wt multiline
 exit_code=$?
 print "__STATUS__:${exit_code}"
 print "__PWD__:${PWD}"
@@ -98,8 +98,8 @@ print "__PWD__:${PWD}"
 		harness := newZshIntegrationHarness(t)
 
 		output, err := harness.runTTY(t, strings.TrimSpace(`
-builtin cd -- "$ZW_START_DIR"
-zw notdir
+builtin cd -- "$WT_START_DIR"
+wt notdir
 exit_code=$?
 print "__STATUS__:${exit_code}"
 print "__PWD__:${PWD}"
@@ -115,8 +115,8 @@ print "__PWD__:${PWD}"
 		harness := newZshIntegrationHarness(t)
 
 		stdout, stderr, err := harness.runNonTTY(strings.TrimSpace(`
-builtin cd -- "$ZW_START_DIR"
-zw navigate
+builtin cd -- "$WT_START_DIR"
+wt navigate
 exit_code=$?
 print "__STATUS__:${exit_code}"
 print "__PWD__:${PWD}"
@@ -133,8 +133,8 @@ print "__PWD__:${PWD}"
 		harness := newZshIntegrationHarness(t)
 
 		stdout, stderr, err := harness.runNonTTY(strings.TrimSpace(`
-builtin cd -- "$ZW_START_DIR"
-zw error
+builtin cd -- "$WT_START_DIR"
+wt error
 exit_code=$?
 print "__STATUS__:${exit_code}"
 print "__PWD__:${PWD}"
@@ -178,21 +178,21 @@ func newZshIntegrationHarness(t *testing.T) *zshIntegrationHarness {
 	initScript, err := shell.RenderInitScript(shell.ShellZsh)
 	require.NoError(t, err)
 
-	initScriptPath := filepath.Join(tmpDir, "zw-init.zsh")
+	initScriptPath := filepath.Join(tmpDir, "wt-init.zsh")
 	require.NoError(t, os.WriteFile(initScriptPath, []byte(initScript), 0o644))
 
 	binDir := filepath.Join(tmpDir, "bin")
 	require.NoError(t, os.Mkdir(binDir, 0o755))
 
-	stubPath := filepath.Join(binDir, "zw")
-	require.NoError(t, os.WriteFile(stubPath, []byte(stubZwExecutable), 0o755))
+	stubPath := filepath.Join(binDir, "wt")
+	require.NoError(t, os.WriteFile(stubPath, []byte(stubWtExecutable), 0o755))
 
 	env := prepareEnvironment(binDir)
 	env = append(env,
-		"ZW_INIT_SCRIPT_PATH="+initScriptPath,
-		"ZW_START_DIR="+startDir,
-		"ZW_NAV_PATH="+targetDir,
-		"ZW_NOT_DIR_PATH="+notDirPath,
+		"WT_INIT_SCRIPT_PATH="+initScriptPath,
+		"WT_START_DIR="+startDir,
+		"WT_NAV_PATH="+targetDir,
+		"WT_NOT_DIR_PATH="+notDirPath,
 	)
 
 	return &zshIntegrationHarness{
@@ -204,7 +204,7 @@ func newZshIntegrationHarness(t *testing.T) *zshIntegrationHarness {
 }
 
 func (h *zshIntegrationHarness) runNonTTY(userCommands string) (string, string, error) {
-	cmd := exec.Command("zsh", "-f", "-c", ". \"$ZW_INIT_SCRIPT_PATH\"\n"+userCommands)
+	cmd := exec.Command("zsh", "-f", "-c", ". \"$WT_INIT_SCRIPT_PATH\"\n"+userCommands)
 	cmd.Env = h.env
 
 	stdout := bytes.Buffer{}
@@ -228,7 +228,7 @@ func (h *zshIntegrationHarness) runTTY(t *testing.T, userCommands string) (strin
 		t.Skip("script is not available")
 	}
 
-	cmd := exec.Command("script", "-q", "/dev/null", "zsh", "-f", "-c", ". \"$ZW_INIT_SCRIPT_PATH\"\n"+userCommands)
+	cmd := exec.Command("script", "-q", "/dev/null", "zsh", "-f", "-c", ". \"$WT_INIT_SCRIPT_PATH\"\n"+userCommands)
 	cmd.Env = h.env
 
 	output, err := cmd.CombinedOutput()
@@ -265,7 +265,7 @@ func assertExitCode(t *testing.T, err error, want int) {
 	assert.Equal(t, want, exitErr.ExitCode())
 }
 
-const stubZwExecutable = `#!/bin/sh
+const stubWtExecutable = `#!/bin/sh
 case "${1-}" in
   version)
     printf 'version:%s\n' "$PWD"
@@ -281,13 +281,13 @@ case "${1-}" in
     exit 2
     ;;
   multiline)
-    printf '%s\n%s\n' "$ZW_NAV_PATH" "$ZW_NAV_PATH"
+    printf '%s\n%s\n' "$WT_NAV_PATH" "$WT_NAV_PATH"
     ;;
   notdir)
-    printf '%s\n' "$ZW_NOT_DIR_PATH"
+    printf '%s\n' "$WT_NOT_DIR_PATH"
     ;;
   *)
-    printf '%s\n' "$ZW_NAV_PATH"
+    printf '%s\n' "$WT_NAV_PATH"
     ;;
 esac
 `

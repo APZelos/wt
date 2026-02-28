@@ -6,16 +6,16 @@ import (
 	"io"
 	"strings"
 
-	"github.com/apzelos/zw"
-	"github.com/apzelos/zw/internal/shell"
+	"github.com/apzelos/wt"
+	"github.com/apzelos/wt/internal/shell"
 )
 
 type InitHandler struct {
-	logger zw.Logger
+	logger wt.Logger
 }
 
 type InitHandlerDeps struct {
-	Logger zw.Logger
+	Logger wt.Logger
 }
 
 var ErrInitHandlerLoggerRequired = errors.New("logger is required")

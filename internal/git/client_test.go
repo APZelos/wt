@@ -3,8 +3,8 @@ package git_test
 import (
 	"testing"
 
-	"github.com/apzelos/zw/internal/git"
-	"github.com/apzelos/zw/internal/logger"
+	"github.com/apzelos/wt/internal/git"
+	"github.com/apzelos/wt/internal/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/apzelos/zw"
-	"github.com/apzelos/zw/internal/logger"
+	"github.com/apzelos/wt"
+	"github.com/apzelos/wt/internal/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -21,7 +21,7 @@ func Test_FileLogger(t *testing.T) {
 		require.NoError(t, err)
 		defer func() { require.NoError(t, log.Close()) }()
 
-		var _ zw.Logger = log
+		var _ wt.Logger = log
 	})
 
 	t.Run("should write session separator on creation", func(t *testing.T) {
@@ -33,7 +33,7 @@ func Test_FileLogger(t *testing.T) {
 		content, err := os.ReadFile(path)
 		require.NoError(t, err)
 
-		pattern := `^={18} zw session \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z ={18}\n$`
+		pattern := `^={18} wt session \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z ={18}\n$`
 		assert.Regexp(t, regexp.MustCompile(pattern), string(content))
 	})
 
@@ -83,7 +83,7 @@ func Test_FileLogger(t *testing.T) {
 		lines := readLines(t, path)
 		require.Len(t, lines, 4)
 
-		separatorPattern := `^={18} zw session .+ ={18}$`
+		separatorPattern := `^={18} wt session .+ ={18}$`
 		assert.Regexp(t, regexp.MustCompile(separatorPattern), lines[0])
 		assert.Contains(t, lines[1], "first session")
 		assert.Regexp(t, regexp.MustCompile(separatorPattern), lines[2])
@@ -138,7 +138,7 @@ func Test_DefaultPath(t *testing.T) {
 		path, err := logger.DefaultPath()
 
 		require.NoError(t, err)
-		assert.Equal(t, "/custom/state/zw/debug.log", path)
+		assert.Equal(t, "/custom/state/wt/debug.log", path)
 	})
 
 	t.Run("should fall back to HOME/.local/state when XDG_STATE_HOME is not set", func(t *testing.T) {
@@ -148,7 +148,7 @@ func Test_DefaultPath(t *testing.T) {
 		path, err := logger.DefaultPath()
 
 		require.NoError(t, err)
-		assert.Equal(t, "/home/user/.local/state/zw/debug.log", path)
+		assert.Equal(t, "/home/user/.local/state/wt/debug.log", path)
 	})
 
 	t.Run("should return error when neither variable is set", func(t *testing.T) {

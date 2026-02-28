@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document defines error-handling patterns for `zw` so behavior is predictable,
+This document defines error-handling patterns for `wt` so behavior is predictable,
 testable, and easy to reason about.
 
 ## Core rules

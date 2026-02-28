@@ -1,4 +1,4 @@
-package zw
+package wt
 
 type CandidateType string
 

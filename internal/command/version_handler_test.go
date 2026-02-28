@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/apzelos/zw/internal/command"
-	"github.com/apzelos/zw/internal/logger"
+	"github.com/apzelos/wt/internal/command"
+	"github.com/apzelos/wt/internal/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -27,7 +27,7 @@ func Test_VersionHandler(t *testing.T) {
 		err := handler.Handle(&output)
 
 		require.NoError(t, err)
-		assert.Equal(t, "zw "+command.Version+"\n", output.String())
+		assert.Equal(t, "wt "+command.Version+"\n", output.String())
 	})
 
 	t.Run("should return output write error when writer fails", func(t *testing.T) {

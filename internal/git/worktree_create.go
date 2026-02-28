@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/apzelos/zw"
+	"github.com/apzelos/wt"
 )
 
 const (
@@ -26,16 +26,16 @@ var (
 	ErrPrimaryWorktreeRootAbsolute      = errors.New("primary worktree root must be absolute")
 )
 
-func (client *Client) CreateWorktreeForBranchCandidate(ctx context.Context, candidate zw.Candidate, layout zw.WorktreeLayout) (string, error) {
+func (client *Client) CreateWorktreeForBranchCandidate(ctx context.Context, candidate wt.Candidate, layout wt.WorktreeLayout) (string, error) {
 	branchName, branchTarget, trackRemoteBranch, err := resolveBranchCandidate(candidate)
 	if err != nil {
 		return "", err
 	}
 
 	switch layout {
-	case zw.WorktreeLayout(""):
+	case wt.WorktreeLayout(""):
 		return "", ErrWorktreeLayoutRequired
-	case zw.WorktreeLayoutSibling, zw.WorktreeLayoutSubdir:
+	case wt.WorktreeLayoutSibling, wt.WorktreeLayoutSubdir:
 	default:
 		return "", fmt.Errorf("%w %q", ErrUnsupportedWorktreeLayout, layout)
 	}
@@ -72,15 +72,15 @@ func (client *Client) CreateWorktreeForBranchCandidate(ctx context.Context, cand
 	return worktreePath, nil
 }
 
-func resolveBranchCandidate(candidate zw.Candidate) (string, string, bool, error) {
+func resolveBranchCandidate(candidate wt.Candidate) (string, string, bool, error) {
 	switch candidate.Type {
-	case zw.CandidateTypeLocalBranch:
+	case wt.CandidateTypeLocalBranch:
 		if candidate.Target == "" {
 			return "", "", false, ErrLocalBranchTargetRequired
 		}
 
 		return candidate.Target, candidate.Target, false, nil
-	case zw.CandidateTypeRemoteBranch:
+	case wt.CandidateTypeRemoteBranch:
 		if candidate.Target == "" {
 			return "", "", false, ErrRemoteBranchTargetRequired
 		}
@@ -90,7 +90,7 @@ func resolveBranchCandidate(candidate zw.Candidate) (string, string, bool, error
 		}
 
 		return candidate.CollisionKey, candidate.Target, true, nil
-	case zw.CandidateTypeWorktree:
+	case wt.CandidateTypeWorktree:
 		return "", "", false, fmt.Errorf("%w %q", ErrUnsupportedBranchCandidateType, candidate.Type)
 	default:
 		return "", "", false, fmt.Errorf("%w %q", ErrUnsupportedBranchCandidateType, candidate.Type)
@@ -116,7 +116,7 @@ func (client *Client) resolvePrimaryWorktreeRoot(ctx context.Context) (string, e
 	return filepath.Clean(primaryWorktreeRoot), nil
 }
 
-func resolveWorktreePath(primaryWorktreeRoot string, branchName string, layout zw.WorktreeLayout) (string, error) {
+func resolveWorktreePath(primaryWorktreeRoot string, branchName string, layout wt.WorktreeLayout) (string, error) {
 	if branchName == "" {
 		return "", ErrBranchNameRequired
 	}
@@ -135,9 +135,9 @@ func resolveWorktreePath(primaryWorktreeRoot string, branchName string, layout z
 	}
 
 	switch layout {
-	case zw.WorktreeLayoutSibling:
+	case wt.WorktreeLayoutSibling:
 		return filepath.Join(filepath.Dir(normalizedPrimaryWorktreeRoot), branchName), nil
-	case zw.WorktreeLayoutSubdir:
+	case wt.WorktreeLayoutSubdir:
 		return filepath.Join(normalizedPrimaryWorktreeRoot, worktreeLayoutSubdirectoryDir, branchName), nil
 	default:
 		return "", fmt.Errorf("%w %q", ErrUnsupportedWorktreeLayout, layout)

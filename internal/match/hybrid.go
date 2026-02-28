@@ -5,21 +5,21 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/apzelos/zw"
+	"github.com/apzelos/wt"
 )
 
 type Matcher interface {
-	Match(ctx context.Context, candidates []zw.Candidate, query string) ([]zw.Candidate, error)
+	Match(ctx context.Context, candidates []wt.Candidate, query string) ([]wt.Candidate, error)
 }
 
 type HybridMatcher struct {
 	matchers []Matcher
-	logger   zw.Logger
+	logger   wt.Logger
 }
 
 type HybridMatcherDeps struct {
 	Matchers []Matcher
-	Logger   zw.Logger
+	Logger   wt.Logger
 }
 
 var (
@@ -40,7 +40,7 @@ func NewHybridMatcher(deps HybridMatcherDeps) (*HybridMatcher, error) {
 	return matcher, nil
 }
 
-func (matcher *HybridMatcher) Match(ctx context.Context, candidates []zw.Candidate, query string) ([]zw.Candidate, error) {
+func (matcher *HybridMatcher) Match(ctx context.Context, candidates []wt.Candidate, query string) ([]wt.Candidate, error) {
 	if err := matcher.validate(); err != nil {
 		return nil, err
 	}

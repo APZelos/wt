@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/apzelos/zw"
-	"github.com/apzelos/zw/internal/git"
-	"github.com/apzelos/zw/internal/logger"
+	"github.com/apzelos/wt"
+	"github.com/apzelos/wt/internal/git"
+	"github.com/apzelos/wt/internal/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -16,32 +16,32 @@ func Test_ListRemoteBranches(t *testing.T) {
 	tests := []struct {
 		name   string
 		stdout string
-		want   []zw.Candidate
+		want   []wt.Candidate
 	}{
 		{
 			name: "should parse remote branch refs into branch candidates",
 			stdout: `refs/remotes/origin/main
 refs/remotes/upstream/feature/login
 `,
-			want: []zw.Candidate{
+			want: []wt.Candidate{
 				{
-					Type:         zw.CandidateTypeRemoteBranch,
+					Type:         wt.CandidateTypeRemoteBranch,
 					Display:      "origin/main",
 					Target:       "origin/main",
 					CollisionKey: "main",
-					Terms: []zw.MatchTerm{
-						{Value: "origin/main", Source: zw.MatchTermSourceBranch},
-						{Value: "main", Source: zw.MatchTermSourceBranch},
+					Terms: []wt.MatchTerm{
+						{Value: "origin/main", Source: wt.MatchTermSourceBranch},
+						{Value: "main", Source: wt.MatchTermSourceBranch},
 					},
 				},
 				{
-					Type:         zw.CandidateTypeRemoteBranch,
+					Type:         wt.CandidateTypeRemoteBranch,
 					Display:      "upstream/feature/login",
 					Target:       "upstream/feature/login",
 					CollisionKey: "feature/login",
-					Terms: []zw.MatchTerm{
-						{Value: "upstream/feature/login", Source: zw.MatchTermSourceBranch},
-						{Value: "feature/login", Source: zw.MatchTermSourceBranch},
+					Terms: []wt.MatchTerm{
+						{Value: "upstream/feature/login", Source: wt.MatchTermSourceBranch},
+						{Value: "feature/login", Source: wt.MatchTermSourceBranch},
 					},
 				},
 			},
@@ -55,35 +55,35 @@ refs/remotes/upstream/feature/login
  refs/remotes/upstream/HEAD
  refs/remotes/origin/HEAD-upgrade
 `,
-			want: []zw.Candidate{
+			want: []wt.Candidate{
 				{
-					Type:         zw.CandidateTypeRemoteBranch,
+					Type:         wt.CandidateTypeRemoteBranch,
 					Display:      "origin/main",
 					Target:       "origin/main",
 					CollisionKey: "main",
-					Terms: []zw.MatchTerm{
-						{Value: "origin/main", Source: zw.MatchTermSourceBranch},
-						{Value: "main", Source: zw.MatchTermSourceBranch},
+					Terms: []wt.MatchTerm{
+						{Value: "origin/main", Source: wt.MatchTermSourceBranch},
+						{Value: "main", Source: wt.MatchTermSourceBranch},
 					},
 				},
 				{
-					Type:         zw.CandidateTypeRemoteBranch,
+					Type:         wt.CandidateTypeRemoteBranch,
 					Display:      "upstream/release/2026-02",
 					Target:       "upstream/release/2026-02",
 					CollisionKey: "release/2026-02",
-					Terms: []zw.MatchTerm{
-						{Value: "upstream/release/2026-02", Source: zw.MatchTermSourceBranch},
-						{Value: "release/2026-02", Source: zw.MatchTermSourceBranch},
+					Terms: []wt.MatchTerm{
+						{Value: "upstream/release/2026-02", Source: wt.MatchTermSourceBranch},
+						{Value: "release/2026-02", Source: wt.MatchTermSourceBranch},
 					},
 				},
 				{
-					Type:         zw.CandidateTypeRemoteBranch,
+					Type:         wt.CandidateTypeRemoteBranch,
 					Display:      "origin/HEAD-upgrade",
 					Target:       "origin/HEAD-upgrade",
 					CollisionKey: "HEAD-upgrade",
-					Terms: []zw.MatchTerm{
-						{Value: "origin/HEAD-upgrade", Source: zw.MatchTermSourceBranch},
-						{Value: "HEAD-upgrade", Source: zw.MatchTermSourceBranch},
+					Terms: []wt.MatchTerm{
+						{Value: "origin/HEAD-upgrade", Source: wt.MatchTermSourceBranch},
+						{Value: "HEAD-upgrade", Source: wt.MatchTermSourceBranch},
 					},
 				},
 			},
@@ -93,25 +93,25 @@ refs/remotes/upstream/feature/login
 			stdout: `  origin/main
   upstream/feature/login  
 `,
-			want: []zw.Candidate{
+			want: []wt.Candidate{
 				{
-					Type:         zw.CandidateTypeRemoteBranch,
+					Type:         wt.CandidateTypeRemoteBranch,
 					Display:      "origin/main",
 					Target:       "origin/main",
 					CollisionKey: "main",
-					Terms: []zw.MatchTerm{
-						{Value: "origin/main", Source: zw.MatchTermSourceBranch},
-						{Value: "main", Source: zw.MatchTermSourceBranch},
+					Terms: []wt.MatchTerm{
+						{Value: "origin/main", Source: wt.MatchTermSourceBranch},
+						{Value: "main", Source: wt.MatchTermSourceBranch},
 					},
 				},
 				{
-					Type:         zw.CandidateTypeRemoteBranch,
+					Type:         wt.CandidateTypeRemoteBranch,
 					Display:      "upstream/feature/login",
 					Target:       "upstream/feature/login",
 					CollisionKey: "feature/login",
-					Terms: []zw.MatchTerm{
-						{Value: "upstream/feature/login", Source: zw.MatchTermSourceBranch},
-						{Value: "feature/login", Source: zw.MatchTermSourceBranch},
+					Terms: []wt.MatchTerm{
+						{Value: "upstream/feature/login", Source: wt.MatchTermSourceBranch},
+						{Value: "feature/login", Source: wt.MatchTermSourceBranch},
 					},
 				},
 			},

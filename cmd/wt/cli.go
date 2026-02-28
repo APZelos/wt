@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/apzelos/zw/internal/command"
-	"github.com/apzelos/zw/internal/config"
-	"github.com/apzelos/zw/internal/git"
-	"github.com/apzelos/zw/internal/prompt"
+	"github.com/apzelos/wt/internal/command"
+	"github.com/apzelos/wt/internal/config"
+	"github.com/apzelos/wt/internal/git"
+	"github.com/apzelos/wt/internal/prompt"
 	"github.com/spf13/cobra"
 )
 

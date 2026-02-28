@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/apzelos/zw"
+	"github.com/apzelos/wt"
 )
 
-func (client *Client) ListRemoteBranches(ctx context.Context) ([]zw.Candidate, error) {
+func (client *Client) ListRemoteBranches(ctx context.Context) ([]wt.Candidate, error) {
 	commandArgs := []string{"for-each-ref", "--format=%(refname)", "refs/remotes"}
 	commandSummary := strings.Join(commandArgs, " ")
 
@@ -28,7 +28,7 @@ func (client *Client) ListRemoteBranches(ctx context.Context) ([]zw.Candidate, e
 		return nil, fmt.Errorf("run git %s: %w", commandSummary, err)
 	}
 
-	candidates := make([]zw.Candidate, 0, bytes.Count(stdout, []byte("\n"))+1)
+	candidates := make([]wt.Candidate, 0, bytes.Count(stdout, []byte("\n"))+1)
 	scanner := bufio.NewScanner(bytes.NewReader(stdout))
 
 	for scanner.Scan() {
@@ -41,16 +41,16 @@ func (client *Client) ListRemoteBranches(ctx context.Context) ([]zw.Candidate, e
 			continue
 		}
 
-		candidate := zw.Candidate{
-			Type:         zw.CandidateTypeRemoteBranch,
+		candidate := wt.Candidate{
+			Type:         wt.CandidateTypeRemoteBranch,
 			Display:      remoteBranchName,
 			Target:       remoteBranchName,
 			CollisionKey: branchNameWithoutRemote(remoteBranchName),
 		}
 
 		candidate.AddTerms(
-			zw.MatchTerm{Value: remoteBranchName, Source: zw.MatchTermSourceBranch},
-			zw.MatchTerm{Value: branchNameWithoutRemote(remoteBranchName), Source: zw.MatchTermSourceBranch},
+			wt.MatchTerm{Value: remoteBranchName, Source: wt.MatchTermSourceBranch},
+			wt.MatchTerm{Value: branchNameWithoutRemote(remoteBranchName), Source: wt.MatchTermSourceBranch},
 		)
 
 		candidates = append(candidates, candidate)

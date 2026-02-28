@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/apzelos/zw"
-	"github.com/apzelos/zw/internal/git"
-	"github.com/apzelos/zw/internal/logger"
+	"github.com/apzelos/wt"
+	"github.com/apzelos/wt/internal/git"
+	"github.com/apzelos/wt/internal/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -16,30 +16,30 @@ func Test_ListLocalBranches(t *testing.T) {
 	tests := []struct {
 		name   string
 		stdout string
-		want   []zw.Candidate
+		want   []wt.Candidate
 	}{
 		{
 			name: "should parse local branch refs into branch candidates",
 			stdout: `refs/heads/main
 refs/heads/feature/login
 `,
-			want: []zw.Candidate{
+			want: []wt.Candidate{
 				{
-					Type:         zw.CandidateTypeLocalBranch,
+					Type:         wt.CandidateTypeLocalBranch,
 					Display:      "main",
 					Target:       "main",
 					CollisionKey: "main",
-					Terms: []zw.MatchTerm{
-						{Value: "main", Source: zw.MatchTermSourceBranch},
+					Terms: []wt.MatchTerm{
+						{Value: "main", Source: wt.MatchTermSourceBranch},
 					},
 				},
 				{
-					Type:         zw.CandidateTypeLocalBranch,
+					Type:         wt.CandidateTypeLocalBranch,
 					Display:      "feature/login",
 					Target:       "feature/login",
 					CollisionKey: "feature/login",
-					Terms: []zw.MatchTerm{
-						{Value: "feature/login", Source: zw.MatchTermSourceBranch},
+					Terms: []wt.MatchTerm{
+						{Value: "feature/login", Source: wt.MatchTermSourceBranch},
 					},
 				},
 			},
@@ -51,23 +51,23 @@ refs/heads/feature/login
  refs/heads/release/2026-02 
 refs/heads/
 `,
-			want: []zw.Candidate{
+			want: []wt.Candidate{
 				{
-					Type:         zw.CandidateTypeLocalBranch,
+					Type:         wt.CandidateTypeLocalBranch,
 					Display:      "main",
 					Target:       "main",
 					CollisionKey: "main",
-					Terms: []zw.MatchTerm{
-						{Value: "main", Source: zw.MatchTermSourceBranch},
+					Terms: []wt.MatchTerm{
+						{Value: "main", Source: wt.MatchTermSourceBranch},
 					},
 				},
 				{
-					Type:         zw.CandidateTypeLocalBranch,
+					Type:         wt.CandidateTypeLocalBranch,
 					Display:      "release/2026-02",
 					Target:       "release/2026-02",
 					CollisionKey: "release/2026-02",
-					Terms: []zw.MatchTerm{
-						{Value: "release/2026-02", Source: zw.MatchTermSourceBranch},
+					Terms: []wt.MatchTerm{
+						{Value: "release/2026-02", Source: wt.MatchTermSourceBranch},
 					},
 				},
 			},
@@ -77,23 +77,23 @@ refs/heads/
 			stdout: `  main
   feature/login  
 `,
-			want: []zw.Candidate{
+			want: []wt.Candidate{
 				{
-					Type:         zw.CandidateTypeLocalBranch,
+					Type:         wt.CandidateTypeLocalBranch,
 					Display:      "main",
 					Target:       "main",
 					CollisionKey: "main",
-					Terms: []zw.MatchTerm{
-						{Value: "main", Source: zw.MatchTermSourceBranch},
+					Terms: []wt.MatchTerm{
+						{Value: "main", Source: wt.MatchTermSourceBranch},
 					},
 				},
 				{
-					Type:         zw.CandidateTypeLocalBranch,
+					Type:         wt.CandidateTypeLocalBranch,
 					Display:      "feature/login",
 					Target:       "feature/login",
 					CollisionKey: "feature/login",
-					Terms: []zw.MatchTerm{
-						{Value: "feature/login", Source: zw.MatchTermSourceBranch},
+					Terms: []wt.MatchTerm{
+						{Value: "feature/login", Source: wt.MatchTermSourceBranch},
 					},
 				},
 			},

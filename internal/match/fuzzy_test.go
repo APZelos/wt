@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apzelos/zw"
-	"github.com/apzelos/zw/internal/logger"
-	"github.com/apzelos/zw/internal/match"
+	"github.com/apzelos/wt"
+	"github.com/apzelos/wt/internal/logger"
+	"github.com/apzelos/wt/internal/match"
 	"github.com/sahilm/fuzzy"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,26 +24,26 @@ func Test_FuzzyMatcher_Match(t *testing.T) {
 
 	matcher := mustNewFuzzyMatcher(t)
 
-	cloneCandidates := func(candidates []zw.Candidate) []zw.Candidate {
+	cloneCandidates := func(candidates []wt.Candidate) []wt.Candidate {
 		if candidates == nil {
 			return nil
 		}
 
-		clonedCandidates := make([]zw.Candidate, len(candidates))
+		clonedCandidates := make([]wt.Candidate, len(candidates))
 		for candidateIndex, candidate := range candidates {
 			clonedCandidates[candidateIndex] = candidate
 			if candidate.Terms == nil {
 				continue
 			}
 
-			clonedCandidates[candidateIndex].Terms = make([]zw.MatchTerm, len(candidate.Terms))
+			clonedCandidates[candidateIndex].Terms = make([]wt.MatchTerm, len(candidate.Terms))
 			copy(clonedCandidates[candidateIndex].Terms, candidate.Terms)
 		}
 
 		return clonedCandidates
 	}
 
-	zeroCandidateScores := func(candidates []zw.Candidate) []zw.Candidate {
+	zeroCandidateScores := func(candidates []wt.Candidate) []wt.Candidate {
 		clonedCandidates := cloneCandidates(candidates)
 		for candidateIndex := range clonedCandidates {
 			clonedCandidates[candidateIndex].Score = 0
@@ -52,7 +52,7 @@ func Test_FuzzyMatcher_Match(t *testing.T) {
 		return clonedCandidates
 	}
 
-	highestFuzzyScore := func(candidate zw.Candidate, query string) (int, bool) {
+	highestFuzzyScore := func(candidate wt.Candidate, query string) (int, bool) {
 		highestScore := 0
 		matchedCandidate := false
 
@@ -74,123 +74,123 @@ func Test_FuzzyMatcher_Match(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		candidates []zw.Candidate
+		candidates []wt.Candidate
 		query      string
-		want       []zw.Candidate
+		want       []wt.Candidate
 	}{
 		{
 			name: "should return a single fuzzy match among multiple candidates",
-			candidates: []zw.Candidate{
-				{Display: "main", Terms: []zw.MatchTerm{{Value: "main", Source: zw.MatchTermSourceBranch}}},
-				{Display: "my-feature", Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}},
-				{Display: "issue-482", Terms: []zw.MatchTerm{{Value: "issue-482", Source: zw.MatchTermSourceBranch}}},
+			candidates: []wt.Candidate{
+				{Display: "main", Terms: []wt.MatchTerm{{Value: "main", Source: wt.MatchTermSourceBranch}}},
+				{Display: "my-feature", Terms: []wt.MatchTerm{{Value: "my-feature", Source: wt.MatchTermSourceBranch}}},
+				{Display: "issue-482", Terms: []wt.MatchTerm{{Value: "issue-482", Source: wt.MatchTermSourceBranch}}},
 			},
 			query: "myf",
-			want: []zw.Candidate{
-				{Display: "my-feature", Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}},
+			want: []wt.Candidate{
+				{Display: "my-feature", Terms: []wt.MatchTerm{{Value: "my-feature", Source: wt.MatchTermSourceBranch}}},
 			},
 		},
 		{
 			name: "should preserve all candidate fields when matched",
-			candidates: []zw.Candidate{
+			candidates: []wt.Candidate{
 				{
-					Type:    zw.CandidateTypeWorktree,
+					Type:    wt.CandidateTypeWorktree,
 					Display: "my-feature",
 					Target:  "/Users/me/src/review-worktree",
-					Terms: []zw.MatchTerm{
-						{Value: "my-feature", Source: zw.MatchTermSourceBranch},
-						{Value: "review-worktree", Source: zw.MatchTermSourceDirectory},
+					Terms: []wt.MatchTerm{
+						{Value: "my-feature", Source: wt.MatchTermSourceBranch},
+						{Value: "review-worktree", Source: wt.MatchTermSourceDirectory},
 					},
 				},
 			},
 			query: "rvwt",
-			want: []zw.Candidate{
+			want: []wt.Candidate{
 				{
-					Type:    zw.CandidateTypeWorktree,
+					Type:    wt.CandidateTypeWorktree,
 					Display: "my-feature",
 					Target:  "/Users/me/src/review-worktree",
-					Terms: []zw.MatchTerm{
-						{Value: "my-feature", Source: zw.MatchTermSourceBranch},
-						{Value: "review-worktree", Source: zw.MatchTermSourceDirectory},
+					Terms: []wt.MatchTerm{
+						{Value: "my-feature", Source: wt.MatchTermSourceBranch},
+						{Value: "review-worktree", Source: wt.MatchTermSourceDirectory},
 					},
 				},
 			},
 		},
 		{
 			name: "should return each candidate once when multiple terms match",
-			candidates: []zw.Candidate{
+			candidates: []wt.Candidate{
 				{
 					Display: "my-feature",
 					Target:  "/Users/me/src/review",
-					Terms: []zw.MatchTerm{
-						{Value: "my-feature", Source: zw.MatchTermSourceBranch},
-						{Value: "my-feature-worktree", Source: zw.MatchTermSourceDirectory},
+					Terms: []wt.MatchTerm{
+						{Value: "my-feature", Source: wt.MatchTermSourceBranch},
+						{Value: "my-feature-worktree", Source: wt.MatchTermSourceDirectory},
 					},
 				},
 				{
 					Display: "main",
 					Target:  "/Users/me/src/main",
-					Terms:   []zw.MatchTerm{{Value: "main", Source: zw.MatchTermSourceBranch}},
+					Terms:   []wt.MatchTerm{{Value: "main", Source: wt.MatchTermSourceBranch}},
 				},
 			},
 			query: "myf",
-			want: []zw.Candidate{
+			want: []wt.Candidate{
 				{
 					Display: "my-feature",
 					Target:  "/Users/me/src/review",
-					Terms: []zw.MatchTerm{
-						{Value: "my-feature", Source: zw.MatchTermSourceBranch},
-						{Value: "my-feature-worktree", Source: zw.MatchTermSourceDirectory},
+					Terms: []wt.MatchTerm{
+						{Value: "my-feature", Source: wt.MatchTermSourceBranch},
+						{Value: "my-feature-worktree", Source: wt.MatchTermSourceDirectory},
 					},
 				},
 			},
 		},
 		{
 			name: "should match case-insensitively",
-			candidates: []zw.Candidate{
-				{Display: "My-Feature", Terms: []zw.MatchTerm{{Value: "My-Feature", Source: zw.MatchTermSourceBranch}}},
+			candidates: []wt.Candidate{
+				{Display: "My-Feature", Terms: []wt.MatchTerm{{Value: "My-Feature", Source: wt.MatchTermSourceBranch}}},
 			},
 			query: "myf",
-			want: []zw.Candidate{
-				{Display: "My-Feature", Terms: []zw.MatchTerm{{Value: "My-Feature", Source: zw.MatchTermSourceBranch}}},
+			want: []wt.Candidate{
+				{Display: "My-Feature", Terms: []wt.MatchTerm{{Value: "My-Feature", Source: wt.MatchTermSourceBranch}}},
 			},
 		},
 		{
 			name: "should order matches by descending score",
-			candidates: []zw.Candidate{
-				{Display: "lower-score", Terms: []zw.MatchTerm{{Value: "zzzabc", Source: zw.MatchTermSourceBranch}}},
-				{Display: "higher-score", Terms: []zw.MatchTerm{{Value: "abc", Source: zw.MatchTermSourceBranch}}},
+			candidates: []wt.Candidate{
+				{Display: "lower-score", Terms: []wt.MatchTerm{{Value: "zzzabc", Source: wt.MatchTermSourceBranch}}},
+				{Display: "higher-score", Terms: []wt.MatchTerm{{Value: "abc", Source: wt.MatchTermSourceBranch}}},
 			},
 			query: "abc",
-			want: []zw.Candidate{
-				{Display: "higher-score", Terms: []zw.MatchTerm{{Value: "abc", Source: zw.MatchTermSourceBranch}}},
-				{Display: "lower-score", Terms: []zw.MatchTerm{{Value: "zzzabc", Source: zw.MatchTermSourceBranch}}},
+			want: []wt.Candidate{
+				{Display: "higher-score", Terms: []wt.MatchTerm{{Value: "abc", Source: wt.MatchTermSourceBranch}}},
+				{Display: "lower-score", Terms: []wt.MatchTerm{{Value: "zzzabc", Source: wt.MatchTermSourceBranch}}},
 			},
 		},
 		{
 			name: "should preserve input order when scores tie",
-			candidates: []zw.Candidate{
-				{Display: "first", Terms: []zw.MatchTerm{{Value: "abc", Source: zw.MatchTermSourceBranch}}},
-				{Display: "second", Terms: []zw.MatchTerm{{Value: "abc", Source: zw.MatchTermSourceDirectory}}},
+			candidates: []wt.Candidate{
+				{Display: "first", Terms: []wt.MatchTerm{{Value: "abc", Source: wt.MatchTermSourceBranch}}},
+				{Display: "second", Terms: []wt.MatchTerm{{Value: "abc", Source: wt.MatchTermSourceDirectory}}},
 			},
 			query: "abc",
-			want: []zw.Candidate{
-				{Display: "first", Terms: []zw.MatchTerm{{Value: "abc", Source: zw.MatchTermSourceBranch}}},
-				{Display: "second", Terms: []zw.MatchTerm{{Value: "abc", Source: zw.MatchTermSourceDirectory}}},
+			want: []wt.Candidate{
+				{Display: "first", Terms: []wt.MatchTerm{{Value: "abc", Source: wt.MatchTermSourceBranch}}},
+				{Display: "second", Terms: []wt.MatchTerm{{Value: "abc", Source: wt.MatchTermSourceDirectory}}},
 			},
 		},
 		{
 			name: "should return nil when no candidate matches",
-			candidates: []zw.Candidate{
-				{Display: "main", Terms: []zw.MatchTerm{{Value: "main", Source: zw.MatchTermSourceBranch}}},
-				{Display: "release-2026-02", Terms: []zw.MatchTerm{{Value: "release-2026-02", Source: zw.MatchTermSourceBranch}}},
+			candidates: []wt.Candidate{
+				{Display: "main", Terms: []wt.MatchTerm{{Value: "main", Source: wt.MatchTermSourceBranch}}},
+				{Display: "release-2026-02", Terms: []wt.MatchTerm{{Value: "release-2026-02", Source: wt.MatchTermSourceBranch}}},
 			},
 			query: "xyz",
 			want:  nil,
 		},
 		{
 			name:       "should return nil when candidate slice is empty",
-			candidates: []zw.Candidate{},
+			candidates: []wt.Candidate{},
 			query:      "myf",
 			want:       nil,
 		},
@@ -202,13 +202,13 @@ func Test_FuzzyMatcher_Match(t *testing.T) {
 		},
 		{
 			name:       "should return nil when query is empty",
-			candidates: []zw.Candidate{{Display: "my-feature", Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}}},
+			candidates: []wt.Candidate{{Display: "my-feature", Terms: []wt.MatchTerm{{Value: "my-feature", Source: wt.MatchTermSourceBranch}}}},
 			query:      "",
 			want:       nil,
 		},
 		{
 			name: "should return nil when candidate has no terms",
-			candidates: []zw.Candidate{
+			candidates: []wt.Candidate{
 				{Display: "my-feature", Target: "/Users/me/src/review"},
 			},
 			query: "myf",
@@ -216,13 +216,13 @@ func Test_FuzzyMatcher_Match(t *testing.T) {
 		},
 		{
 			name:       "should match against terms and not target",
-			candidates: []zw.Candidate{{Display: "my-feature", Target: "/Users/me/src/zw-main", Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}}},
-			query:      "zwm",
+			candidates: []wt.Candidate{{Display: "my-feature", Target: "/Users/me/src/wt-main", Terms: []wt.MatchTerm{{Value: "my-feature", Source: wt.MatchTermSourceBranch}}}},
+			query:      "wtm",
 			want:       nil,
 		},
 		{
 			name:       "should assume query input is already normalized",
-			candidates: []zw.Candidate{{Display: "my-feature", Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}}},
+			candidates: []wt.Candidate{{Display: "my-feature", Terms: []wt.MatchTerm{{Value: "my-feature", Source: wt.MatchTermSourceBranch}}}},
 			query:      " myf ",
 			want:       nil,
 		},
@@ -277,7 +277,7 @@ func Test_FuzzyMatcher_Match(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			ctx := testCase.ctxFactory(t)
 
-			got, err := matcher.Match(ctx, []zw.Candidate{{Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}}}, "myf")
+			got, err := matcher.Match(ctx, []wt.Candidate{{Terms: []wt.MatchTerm{{Value: "my-feature", Source: wt.MatchTermSourceBranch}}}}, "myf")
 
 			assert.ErrorIs(t, err, testCase.wantErr)
 			assert.Nil(t, got)

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/apzelos/zw"
+	"github.com/apzelos/wt"
 )
 
 type RuntimeConfig struct {
@@ -23,7 +23,7 @@ type MatchConfig struct {
 }
 
 type WorktreeConfig struct {
-	Layout zw.WorktreeLayout
+	Layout wt.WorktreeLayout
 }
 
 type MatchStrategy string
@@ -49,7 +49,7 @@ type MatchLayerConfig struct {
 }
 
 type WorktreeLayerConfig struct {
-	Layout *zw.WorktreeLayout `toml:"layout"`
+	Layout *wt.WorktreeLayout `toml:"layout"`
 }
 
 var (
@@ -71,12 +71,12 @@ func ParseMatchStrategy(input string) (MatchStrategy, error) {
 	}
 }
 
-func ParseWorktreeLayout(input string) (zw.WorktreeLayout, error) {
+func ParseWorktreeLayout(input string) (wt.WorktreeLayout, error) {
 	normalizedInput := strings.ToLower(strings.TrimSpace(input))
 
-	switch zw.WorktreeLayout(normalizedInput) {
-	case zw.WorktreeLayoutSibling, zw.WorktreeLayoutSubdir:
-		return zw.WorktreeLayout(normalizedInput), nil
+	switch wt.WorktreeLayout(normalizedInput) {
+	case wt.WorktreeLayoutSibling, wt.WorktreeLayoutSubdir:
+		return wt.WorktreeLayout(normalizedInput), nil
 	default:
 		return "", fmt.Errorf("%w %q (supported: sibling, subdir)", ErrInvalidWorktreeLayout, input)
 	}
@@ -95,13 +95,13 @@ func ValidateRuntimeMatchStrategy(strategy MatchStrategy) error {
 	}
 }
 
-func ValidateRuntimeWorktreeLayout(layout zw.WorktreeLayout) error {
+func ValidateRuntimeWorktreeLayout(layout wt.WorktreeLayout) error {
 	if layout == "" {
 		return nil
 	}
 
 	switch layout {
-	case zw.WorktreeLayoutSibling, zw.WorktreeLayoutSubdir:
+	case wt.WorktreeLayoutSibling, wt.WorktreeLayoutSubdir:
 		return nil
 	default:
 		return fmt.Errorf("%w %q", ErrUnsupportedRuntimeWorktreeLayout, layout)
@@ -164,6 +164,6 @@ func matchStrategyPointer(value MatchStrategy) *MatchStrategy {
 	return &value
 }
 
-func worktreeLayoutPointer(value zw.WorktreeLayout) *zw.WorktreeLayout {
+func worktreeLayoutPointer(value wt.WorktreeLayout) *wt.WorktreeLayout {
 	return &value
 }

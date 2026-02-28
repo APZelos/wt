@@ -3,17 +3,17 @@ package git
 import (
 	"errors"
 
-	"github.com/apzelos/zw"
+	"github.com/apzelos/wt"
 )
 
 type Client struct {
 	runner Runner
-	logger zw.Logger
+	logger wt.Logger
 }
 
 type Deps struct {
 	Runner Runner
-	Logger zw.Logger
+	Logger wt.Logger
 }
 
 var (

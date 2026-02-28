@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/apzelos/zw"
-	"github.com/apzelos/zw/internal/match"
+	"github.com/apzelos/wt"
+	"github.com/apzelos/wt/internal/match"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -57,7 +57,7 @@ func Test_HybridMatcher_Match(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 
-		matches, err := hybridMatcher.Match(ctx, []zw.Candidate{{Display: "main"}}, "main")
+		matches, err := hybridMatcher.Match(ctx, []wt.Candidate{{Display: "main"}}, "main")
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, context.Canceled)
@@ -76,7 +76,7 @@ func Test_HybridMatcher_Match(t *testing.T) {
 			Logger:   capturedLogs,
 		})
 
-		matches, err := hybridMatcher.Match(context.Background(), []zw.Candidate{{Display: "main"}}, "")
+		matches, err := hybridMatcher.Match(context.Background(), []wt.Candidate{{Display: "main"}}, "")
 
 		require.NoError(t, err)
 		assert.Nil(t, matches)
@@ -88,9 +88,9 @@ func Test_HybridMatcher_Match(t *testing.T) {
 	})
 
 	t.Run("should return first matcher results and avoid fallbacks when first matcher returns at least one match", func(t *testing.T) {
-		firstMatcherMatches := []zw.Candidate{{Display: "main", Target: "/Users/me/src/main", Terms: []zw.MatchTerm{{Value: "main", Source: zw.MatchTermSourceBranch}}}}
+		firstMatcherMatches := []wt.Candidate{{Display: "main", Target: "/Users/me/src/main", Terms: []wt.MatchTerm{{Value: "main", Source: wt.MatchTermSourceBranch}}}}
 		firstMatcher := &stubCandidateMatcher{matches: firstMatcherMatches}
-		secondMatcher := &stubCandidateMatcher{matches: []zw.Candidate{{Display: "main-fuzzy", Target: "/Users/me/src/main-fuzzy"}}}
+		secondMatcher := &stubCandidateMatcher{matches: []wt.Candidate{{Display: "main-fuzzy", Target: "/Users/me/src/main-fuzzy"}}}
 		capturedLogs := &captureLogger{}
 
 		hybridMatcher := mustNewHybridMatcher(t, match.HybridMatcherDeps{
@@ -98,9 +98,9 @@ func Test_HybridMatcher_Match(t *testing.T) {
 			Logger:   capturedLogs,
 		})
 
-		candidates := []zw.Candidate{
-			{Display: "main", Target: "/Users/me/src/main", Terms: []zw.MatchTerm{{Value: "main", Source: zw.MatchTermSourceBranch}}},
-			{Display: "maintain", Target: "/Users/me/src/maintain", Terms: []zw.MatchTerm{{Value: "maintain", Source: zw.MatchTermSourceBranch}}},
+		candidates := []wt.Candidate{
+			{Display: "main", Target: "/Users/me/src/main", Terms: []wt.MatchTerm{{Value: "main", Source: wt.MatchTermSourceBranch}}},
+			{Display: "maintain", Target: "/Users/me/src/maintain", Terms: []wt.MatchTerm{{Value: "maintain", Source: wt.MatchTermSourceBranch}}},
 		}
 
 		matches, err := hybridMatcher.Match(context.Background(), candidates, "main")
@@ -119,7 +119,7 @@ func Test_HybridMatcher_Match(t *testing.T) {
 
 	t.Run("should run fallback matchers when earlier matchers return no matches", func(t *testing.T) {
 		firstMatcher := &stubCandidateMatcher{}
-		secondMatcherMatches := []zw.Candidate{{Display: "my-feature", Target: "/Users/me/src/my-feature", Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}}}
+		secondMatcherMatches := []wt.Candidate{{Display: "my-feature", Target: "/Users/me/src/my-feature", Terms: []wt.MatchTerm{{Value: "my-feature", Source: wt.MatchTermSourceBranch}}}}
 		secondMatcher := &stubCandidateMatcher{matches: secondMatcherMatches}
 		capturedLogs := &captureLogger{}
 
@@ -128,9 +128,9 @@ func Test_HybridMatcher_Match(t *testing.T) {
 			Logger:   capturedLogs,
 		})
 
-		matches, err := hybridMatcher.Match(context.Background(), []zw.Candidate{
-			{Display: "main", Target: "/Users/me/src/main", Terms: []zw.MatchTerm{{Value: "main", Source: zw.MatchTermSourceBranch}}},
-			{Display: "my-feature", Target: "/Users/me/src/my-feature", Terms: []zw.MatchTerm{{Value: "my-feature", Source: zw.MatchTermSourceBranch}}},
+		matches, err := hybridMatcher.Match(context.Background(), []wt.Candidate{
+			{Display: "main", Target: "/Users/me/src/main", Terms: []wt.MatchTerm{{Value: "main", Source: wt.MatchTermSourceBranch}}},
+			{Display: "my-feature", Target: "/Users/me/src/my-feature", Terms: []wt.MatchTerm{{Value: "my-feature", Source: wt.MatchTermSourceBranch}}},
 		}, "myf")
 
 		require.NoError(t, err)
@@ -155,7 +155,7 @@ func Test_HybridMatcher_Match(t *testing.T) {
 			Logger:   capturedLogs,
 		})
 
-		matches, err := hybridMatcher.Match(context.Background(), []zw.Candidate{{Display: "main"}}, "feature")
+		matches, err := hybridMatcher.Match(context.Background(), []wt.Candidate{{Display: "main"}}, "feature")
 
 		require.NoError(t, err)
 		assert.Nil(t, matches)
@@ -177,7 +177,7 @@ func Test_HybridMatcher_Match(t *testing.T) {
 			Logger:   &captureLogger{},
 		})
 
-		matches, err := hybridMatcher.Match(context.Background(), []zw.Candidate{{Display: "main"}}, "main")
+		matches, err := hybridMatcher.Match(context.Background(), []wt.Candidate{{Display: "main"}}, "main")
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, expectedError)
@@ -196,7 +196,7 @@ func Test_HybridMatcher_Match(t *testing.T) {
 			Logger:   &captureLogger{},
 		})
 
-		matches, err := hybridMatcher.Match(context.Background(), []zw.Candidate{{Display: "main"}}, "ma")
+		matches, err := hybridMatcher.Match(context.Background(), []wt.Candidate{{Display: "main"}}, "ma")
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, expectedError)
@@ -207,12 +207,12 @@ func Test_HybridMatcher_Match(t *testing.T) {
 }
 
 type stubCandidateMatcher struct {
-	matches   []zw.Candidate
+	matches   []wt.Candidate
 	err       error
 	callCount int
 }
 
-func (stub *stubCandidateMatcher) Match(_ context.Context, _ []zw.Candidate, _ string) ([]zw.Candidate, error) {
+func (stub *stubCandidateMatcher) Match(_ context.Context, _ []wt.Candidate, _ string) ([]wt.Candidate, error) {
 	stub.callCount++
 
 	if stub.err != nil {

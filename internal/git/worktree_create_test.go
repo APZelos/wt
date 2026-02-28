@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/apzelos/zw"
-	"github.com/apzelos/zw/internal/git"
-	"github.com/apzelos/zw/internal/logger"
+	"github.com/apzelos/wt"
+	"github.com/apzelos/wt/internal/git"
+	"github.com/apzelos/wt/internal/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -25,10 +25,10 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 
 		gitClient := mustNewGitClient(t, runner)
 
-		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), zw.Candidate{
-			Type:   zw.CandidateTypeLocalBranch,
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:   wt.CandidateTypeLocalBranch,
 			Target: "feature/login",
-		}, zw.WorktreeLayoutSibling)
+		}, wt.WorktreeLayoutSibling)
 
 		require.NoError(t, err)
 		assert.Equal(t, expectedWorktreePath, worktreePath)
@@ -45,10 +45,10 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 
 		gitClient := mustNewGitClient(t, runner)
 
-		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), zw.Candidate{
-			Type:   zw.CandidateTypeLocalBranch,
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:   wt.CandidateTypeLocalBranch,
 			Target: "release/2026-02",
-		}, zw.WorktreeLayoutSubdir)
+		}, wt.WorktreeLayoutSubdir)
 
 		require.NoError(t, err)
 		assert.Equal(t, expectedWorktreePath, worktreePath)
@@ -66,11 +66,11 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 
 		gitClient := mustNewGitClient(t, runner)
 
-		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), zw.Candidate{
-			Type:         zw.CandidateTypeRemoteBranch,
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:         wt.CandidateTypeRemoteBranch,
 			Target:       "origin/feature/login",
 			CollisionKey: "feature/login",
-		}, zw.WorktreeLayoutSibling)
+		}, wt.WorktreeLayoutSibling)
 
 		require.NoError(t, err)
 		assert.Equal(t, expectedWorktreePath, worktreePath)
@@ -81,10 +81,10 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 		runner := new(MockRunner)
 		gitClient := mustNewGitClient(t, runner)
 
-		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), zw.Candidate{
-			Type:   zw.CandidateTypeRemoteBranch,
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:   wt.CandidateTypeRemoteBranch,
 			Target: "origin/release/2026-02",
-		}, zw.WorktreeLayoutSibling)
+		}, wt.WorktreeLayoutSibling)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, git.ErrRemoteBranchCollisionKeyRequired)
@@ -103,10 +103,10 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 
 		gitClient := mustNewGitClient(t, runner)
 
-		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), zw.Candidate{
-			Type:   zw.CandidateTypeLocalBranch,
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:   wt.CandidateTypeLocalBranch,
 			Target: "feature/login",
-		}, zw.WorktreeLayoutSibling)
+		}, wt.WorktreeLayoutSibling)
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "git worktree add")
@@ -122,10 +122,10 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 
 		gitClient := mustNewGitClient(t, runner)
 
-		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), zw.Candidate{
-			Type:   zw.CandidateTypeLocalBranch,
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:   wt.CandidateTypeLocalBranch,
 			Target: "feature/login",
-		}, zw.WorktreeLayoutSibling)
+		}, wt.WorktreeLayoutSibling)
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "resolve current worktree root")
@@ -144,10 +144,10 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 
 		gitClient := mustNewGitClient(t, runner)
 
-		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), zw.Candidate{
-			Type:   zw.CandidateTypeLocalBranch,
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:   wt.CandidateTypeLocalBranch,
 			Target: "feature/login",
-		}, zw.WorktreeLayoutSibling)
+		}, wt.WorktreeLayoutSibling)
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "resolve primary worktree root")
@@ -165,10 +165,10 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 
 		gitClient := mustNewGitClient(t, runner)
 
-		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), zw.Candidate{
-			Type:   zw.CandidateTypeLocalBranch,
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:   wt.CandidateTypeLocalBranch,
 			Target: "feature/login",
-		}, zw.WorktreeLayoutSibling)
+		}, wt.WorktreeLayoutSibling)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, git.ErrCommonGitDirectoryMalformed)
@@ -180,10 +180,10 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 		runner := new(MockRunner)
 		gitClient := mustNewGitClient(t, runner)
 
-		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), zw.Candidate{
-			Type:   zw.CandidateTypeLocalBranch,
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:   wt.CandidateTypeLocalBranch,
 			Target: "feature/login",
-		}, zw.WorktreeLayout("unknown"))
+		}, wt.WorktreeLayout("unknown"))
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, git.ErrUnsupportedWorktreeLayout)
@@ -194,10 +194,10 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 		runner := new(MockRunner)
 		gitClient := mustNewGitClient(t, runner)
 
-		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), zw.Candidate{
-			Type:   zw.CandidateTypeWorktree,
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:   wt.CandidateTypeWorktree,
 			Target: filepath.Join(string(filepath.Separator), "Users", "me", "console", "main"),
-		}, zw.WorktreeLayoutSibling)
+		}, wt.WorktreeLayoutSibling)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, git.ErrUnsupportedBranchCandidateType)
@@ -208,11 +208,11 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 		runner := new(MockRunner)
 		gitClient := mustNewGitClient(t, runner)
 
-		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), zw.Candidate{
-			Type:         zw.CandidateTypeRemoteBranch,
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:         wt.CandidateTypeRemoteBranch,
 			Target:       "",
 			CollisionKey: "feature/login",
-		}, zw.WorktreeLayoutSibling)
+		}, wt.WorktreeLayoutSibling)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, git.ErrRemoteBranchTargetRequired)

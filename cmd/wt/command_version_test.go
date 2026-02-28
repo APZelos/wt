@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/apzelos/zw/internal/command"
+	"github.com/apzelos/wt/internal/command"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -36,7 +36,7 @@ func Test_VersionCommand(t *testing.T) {
 
 	t.Run("should map handler output to stdout", func(t *testing.T) {
 		cmd := mustNewVersionCommand(t, func(cmd *cobra.Command) error {
-			_, err := cmd.OutOrStdout().Write([]byte("zw " + command.Version + "\n"))
+			_, err := cmd.OutOrStdout().Write([]byte("wt " + command.Version + "\n"))
 			if err != nil {
 				return fmt.Errorf("write version output: %w", err)
 			}
@@ -47,7 +47,7 @@ func Test_VersionCommand(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd)
 
 		require.NoError(t, err)
-		assert.Equal(t, "zw "+command.Version+"\n", stdout)
+		assert.Equal(t, "wt "+command.Version+"\n", stdout)
 		assert.Empty(t, stderr)
 	})
 

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/apzelos/zw/internal/command"
-	"github.com/apzelos/zw/internal/logger"
+	"github.com/apzelos/wt/internal/command"
+	"github.com/apzelos/wt/internal/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -27,8 +27,8 @@ func Test_InitHandler(t *testing.T) {
 		err := handler.Handle(&output, "zsh")
 
 		require.NoError(t, err)
-		assert.Contains(t, output.String(), "zw() {")
-		assert.Contains(t, output.String(), "command zw \"$@\"")
+		assert.Contains(t, output.String(), "wt() {")
+		assert.Contains(t, output.String(), "command wt \"$@\"")
 	})
 
 	t.Run("should normalize shell input before rendering script", func(t *testing.T) {
@@ -38,8 +38,8 @@ func Test_InitHandler(t *testing.T) {
 		err := handler.Handle(&output, "  ZSH  ")
 
 		require.NoError(t, err)
-		assert.Contains(t, output.String(), "zw() {")
-		assert.Contains(t, output.String(), "command zw \"$@\"")
+		assert.Contains(t, output.String(), "wt() {")
+		assert.Contains(t, output.String(), "command wt \"$@\"")
 	})
 
 	t.Run("should return unsupported shell error for unknown shell", func(t *testing.T) {

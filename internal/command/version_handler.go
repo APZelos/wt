@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/apzelos/zw"
+	"github.com/apzelos/wt"
 )
 
 var ErrVersionHandlerLoggerRequired = errors.New("logger is required")
@@ -14,11 +14,11 @@ var ErrVersionHandlerLoggerRequired = errors.New("logger is required")
 var Version = "dev"
 
 type VersionHandler struct {
-	logger zw.Logger
+	logger wt.Logger
 }
 
 type VersionHandlerDeps struct {
-	Logger zw.Logger
+	Logger wt.Logger
 }
 
 func NewVersionHandler(deps VersionHandlerDeps) (*VersionHandler, error) {
@@ -32,7 +32,7 @@ func NewVersionHandler(deps VersionHandlerDeps) (*VersionHandler, error) {
 func (handler *VersionHandler) Handle(writer io.Writer) error {
 	handler.logger.Debug("printing version: %s", Version)
 
-	_, err := fmt.Fprintf(writer, "zw %s\n", Version)
+	_, err := fmt.Fprintf(writer, "wt %s\n", Version)
 	if err != nil {
 		handler.logger.Error("write version output: %v", err)
 		return fmt.Errorf("write version output: %w", err)

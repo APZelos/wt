@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/apzelos/zw/internal/prompt"
+	"github.com/apzelos/wt/internal/prompt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -64,7 +64,7 @@ func Test_BuildCLI(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd, "version")
 
 		require.NoError(t, err)
-		assert.Contains(t, stdout, "zw ")
+		assert.Contains(t, stdout, "wt ")
 		assert.Empty(t, stderr)
 	})
 
@@ -234,10 +234,10 @@ func Test_BuildCLI(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd, "--debug", "version")
 
 		require.NoError(t, err)
-		assert.Contains(t, stdout, "zw ")
+		assert.Contains(t, stdout, "wt ")
 		assert.Empty(t, stderr)
 
-		debugLogPath := filepath.Join(stateHome, "zw", "debug.log")
+		debugLogPath := filepath.Join(stateHome, "wt", "debug.log")
 		debugLogContent, err := os.ReadFile(debugLogPath)
 		require.NoError(t, err)
 		assert.Contains(t, string(debugLogContent), "printing version")
@@ -260,7 +260,7 @@ func Test_BuildCLI(t *testing.T) {
 		assert.Equal(t, expectedWorktreePath+"\n", stdout)
 		assert.Empty(t, stderr)
 
-		debugLogPath := filepath.Join(stateHome, "zw", "debug.log")
+		debugLogPath := filepath.Join(stateHome, "wt", "debug.log")
 		debugLogContent, err := os.ReadFile(debugLogPath)
 		require.NoError(t, err)
 		assert.Contains(t, string(debugLogContent), "matcher decision: strategy=hybrid selected_matcher=1 attempted=2")
@@ -280,10 +280,10 @@ func Test_BuildCLI(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd, "--debug=false", "version")
 
 		require.NoError(t, err)
-		assert.Contains(t, stdout, "zw ")
+		assert.Contains(t, stdout, "wt ")
 		assert.Empty(t, stderr)
 
-		debugLogPath := filepath.Join(stateHome, "zw", "debug.log")
+		debugLogPath := filepath.Join(stateHome, "wt", "debug.log")
 		_, err = os.Stat(debugLogPath)
 		assert.ErrorIs(t, err, os.ErrNotExist)
 	})
@@ -302,10 +302,10 @@ func Test_BuildCLI(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd, "version")
 
 		require.NoError(t, err)
-		assert.Contains(t, stdout, "zw ")
+		assert.Contains(t, stdout, "wt ")
 		assert.Empty(t, stderr)
 
-		debugLogPath := filepath.Join(stateHome, "zw", "debug.log")
+		debugLogPath := filepath.Join(stateHome, "wt", "debug.log")
 		debugLogContent, err := os.ReadFile(debugLogPath)
 		require.NoError(t, err)
 		assert.Contains(t, string(debugLogContent), "printing version")
@@ -327,10 +327,10 @@ func Test_BuildCLI(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd, "version")
 
 		require.NoError(t, err)
-		assert.Contains(t, stdout, "zw ")
+		assert.Contains(t, stdout, "wt ")
 		assert.Empty(t, stderr)
 
-		debugLogPath := filepath.Join(stateHome, "zw", "debug.log")
+		debugLogPath := filepath.Join(stateHome, "wt", "debug.log")
 		debugLogContent, err := os.ReadFile(debugLogPath)
 		require.NoError(t, err)
 		assert.Contains(t, string(debugLogContent), "printing version")
@@ -354,10 +354,10 @@ func Test_BuildCLI(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd, "version")
 
 		require.NoError(t, err)
-		assert.Contains(t, stdout, "zw ")
+		assert.Contains(t, stdout, "wt ")
 		assert.Empty(t, stderr)
 
-		debugLogPath := filepath.Join(stateHome, "zw", "debug.log")
+		debugLogPath := filepath.Join(stateHome, "wt", "debug.log")
 		_, err = os.Stat(debugLogPath)
 		assert.ErrorIs(t, err, os.ErrNotExist)
 	})
@@ -380,10 +380,10 @@ func Test_BuildCLI(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd, "--debug=false", "version")
 
 		require.NoError(t, err)
-		assert.Contains(t, stdout, "zw ")
+		assert.Contains(t, stdout, "wt ")
 		assert.Empty(t, stderr)
 
-		debugLogPath := filepath.Join(stateHome, "zw", "debug.log")
+		debugLogPath := filepath.Join(stateHome, "wt", "debug.log")
 		_, err = os.Stat(debugLogPath)
 		assert.ErrorIs(t, err, os.ErrNotExist)
 	})

@@ -3,9 +3,9 @@ package git_test
 import (
 	"testing"
 
-	"github.com/apzelos/zw"
-	"github.com/apzelos/zw/internal/git"
-	"github.com/apzelos/zw/internal/logger"
+	"github.com/apzelos/wt"
+	"github.com/apzelos/wt/internal/git"
+	"github.com/apzelos/wt/internal/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -15,7 +15,7 @@ func Test_ListWorktrees(t *testing.T) {
 	tests := []struct {
 		name   string
 		stdout string
-		want   []zw.Candidate
+		want   []wt.Candidate
 	}{
 		{
 			name: "should parse single worktree output",
@@ -24,15 +24,15 @@ HEAD abc123def456
 branch refs/heads/main
 
 `,
-			want: []zw.Candidate{
+			want: []wt.Candidate{
 				{
-					Type:         zw.CandidateTypeWorktree,
+					Type:         wt.CandidateTypeWorktree,
 					Display:      "main",
 					Target:       "/home/username/project",
 					CollisionKey: "main",
-					Terms: []zw.MatchTerm{
-						{Value: "main", Source: zw.MatchTermSourceBranch},
-						{Value: "project", Source: zw.MatchTermSourceDirectory},
+					Terms: []wt.MatchTerm{
+						{Value: "main", Source: wt.MatchTermSourceBranch},
+						{Value: "project", Source: wt.MatchTermSourceDirectory},
 					},
 				},
 			},
@@ -48,25 +48,25 @@ HEAD def456abc123
 branch refs/heads/issue-123
 
 `,
-			want: []zw.Candidate{
+			want: []wt.Candidate{
 				{
-					Type:         zw.CandidateTypeWorktree,
+					Type:         wt.CandidateTypeWorktree,
 					Display:      "main",
 					Target:       "/home/username/project",
 					CollisionKey: "main",
-					Terms: []zw.MatchTerm{
-						{Value: "main", Source: zw.MatchTermSourceBranch},
-						{Value: "project", Source: zw.MatchTermSourceDirectory},
+					Terms: []wt.MatchTerm{
+						{Value: "main", Source: wt.MatchTermSourceBranch},
+						{Value: "project", Source: wt.MatchTermSourceDirectory},
 					},
 				},
 				{
-					Type:         zw.CandidateTypeWorktree,
+					Type:         wt.CandidateTypeWorktree,
 					Display:      "issue-123",
 					Target:       "/home/username/project-issue-123",
 					CollisionKey: "issue-123",
-					Terms: []zw.MatchTerm{
-						{Value: "issue-123", Source: zw.MatchTermSourceBranch},
-						{Value: "project-issue-123", Source: zw.MatchTermSourceDirectory},
+					Terms: []wt.MatchTerm{
+						{Value: "issue-123", Source: wt.MatchTermSourceBranch},
+						{Value: "project-issue-123", Source: wt.MatchTermSourceDirectory},
 					},
 				},
 			},
@@ -80,25 +80,25 @@ branch refs/heads/main
 worktree /home/username/project-issue-123
 HEAD def456abc123
 branch refs/heads/issue-123`,
-			want: []zw.Candidate{
+			want: []wt.Candidate{
 				{
-					Type:         zw.CandidateTypeWorktree,
+					Type:         wt.CandidateTypeWorktree,
 					Display:      "main",
 					Target:       "/home/username/project",
 					CollisionKey: "main",
-					Terms: []zw.MatchTerm{
-						{Value: "main", Source: zw.MatchTermSourceBranch},
-						{Value: "project", Source: zw.MatchTermSourceDirectory},
+					Terms: []wt.MatchTerm{
+						{Value: "main", Source: wt.MatchTermSourceBranch},
+						{Value: "project", Source: wt.MatchTermSourceDirectory},
 					},
 				},
 				{
-					Type:         zw.CandidateTypeWorktree,
+					Type:         wt.CandidateTypeWorktree,
 					Display:      "issue-123",
 					Target:       "/home/username/project-issue-123",
 					CollisionKey: "issue-123",
-					Terms: []zw.MatchTerm{
-						{Value: "issue-123", Source: zw.MatchTermSourceBranch},
-						{Value: "project-issue-123", Source: zw.MatchTermSourceDirectory},
+					Terms: []wt.MatchTerm{
+						{Value: "issue-123", Source: wt.MatchTermSourceBranch},
+						{Value: "project-issue-123", Source: wt.MatchTermSourceDirectory},
 					},
 				},
 			},
@@ -114,15 +114,15 @@ HEAD 999999999999
 detached
 
 `,
-			want: []zw.Candidate{
+			want: []wt.Candidate{
 				{
-					Type:         zw.CandidateTypeWorktree,
+					Type:         wt.CandidateTypeWorktree,
 					Display:      "main",
 					Target:       "/home/username/project",
 					CollisionKey: "main",
-					Terms: []zw.MatchTerm{
-						{Value: "main", Source: zw.MatchTermSourceBranch},
-						{Value: "project", Source: zw.MatchTermSourceDirectory},
+					Terms: []wt.MatchTerm{
+						{Value: "main", Source: wt.MatchTermSourceBranch},
+						{Value: "project", Source: wt.MatchTermSourceDirectory},
 					},
 				},
 			},
@@ -134,14 +134,14 @@ HEAD abc123def456
 branch refs/heads/main
 
 `,
-			want: []zw.Candidate{
+			want: []wt.Candidate{
 				{
-					Type:         zw.CandidateTypeWorktree,
+					Type:         wt.CandidateTypeWorktree,
 					Display:      "main",
 					Target:       "/home/username/main",
 					CollisionKey: "main",
-					Terms: []zw.MatchTerm{
-						{Value: "main", Source: zw.MatchTermSourceBranch},
+					Terms: []wt.MatchTerm{
+						{Value: "main", Source: wt.MatchTermSourceBranch},
 					},
 				},
 			},

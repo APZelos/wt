@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document defines variable and constant declaration practices for `zw`.
+This document defines variable and constant declaration practices for `wt`.
 Use it when you create, rename, or refactor variables and constants.
 
 ## Goals

@@ -1,4 +1,4 @@
-module github.com/apzelos/zw
+module github.com/apzelos/wt
 
 go 1.25.6
 

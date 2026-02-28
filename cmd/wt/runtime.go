@@ -7,11 +7,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/apzelos/zw"
-	"github.com/apzelos/zw/internal/config"
-	"github.com/apzelos/zw/internal/git"
-	"github.com/apzelos/zw/internal/logger"
-	"github.com/apzelos/zw/internal/match"
+	"github.com/apzelos/wt"
+	"github.com/apzelos/wt/internal/config"
+	"github.com/apzelos/wt/internal/git"
+	"github.com/apzelos/wt/internal/logger"
+	"github.com/apzelos/wt/internal/match"
 	"github.com/spf13/cobra"
 )
 
@@ -23,10 +23,10 @@ const (
 	debugFlagName         = "debug"
 	matchStrategyFlagName = "match-strategy"
 
-	localConfigFileName = ".zw.toml"
+	localConfigFileName = ".wt.toml"
 	localConfigFileMode = 0o600
 
-	globalConfigDirectoryName = "zw"
+	globalConfigDirectoryName = "wt"
 	globalConfigFileName      = "config.toml"
 
 	xdgConfigHomeEnvironmentName = "XDG_CONFIG_HOME"
@@ -71,7 +71,7 @@ func (rt *Runtime) Config(ctx context.Context, cmd *cobra.Command) (config.Runti
 	return config.MergeLayerConfigs(layers...), nil
 }
 
-func (rt *Runtime) PersistLocalWorktreeLayout(layout zw.WorktreeLayout) error {
+func (rt *Runtime) PersistLocalWorktreeLayout(layout wt.WorktreeLayout) error {
 	if layout == "" {
 		return ErrRuntimeWorktreeLayoutRequired
 	}
@@ -124,7 +124,7 @@ func (rt *Runtime) PersistLocalWorktreeLayout(layout zw.WorktreeLayout) error {
 	return nil
 }
 
-func (rt *Runtime) Logger(cmd *cobra.Command) (zw.Logger, error) {
+func (rt *Runtime) Logger(cmd *cobra.Command) (wt.Logger, error) {
 	runtimeContext := context.Background()
 	if cmd != nil && cmd.Context() != nil {
 		runtimeContext = cmd.Context()
@@ -143,7 +143,7 @@ func (rt *Runtime) Logger(cmd *cobra.Command) (zw.Logger, error) {
 	return runtimeLogger, nil
 }
 
-func buildRuntimeLogger(runtimeConfig config.RuntimeConfig) (zw.Logger, error) {
+func buildRuntimeLogger(runtimeConfig config.RuntimeConfig) (wt.Logger, error) {
 	if !runtimeConfig.Debug.Enabled {
 		return logger.NewNoop(), nil
 	}
@@ -161,7 +161,7 @@ func buildRuntimeLogger(runtimeConfig config.RuntimeConfig) (zw.Logger, error) {
 	return fileLogger, nil
 }
 
-func buildRuntimeMatcher(runtimeConfig config.RuntimeConfig, runtimeLogger zw.Logger) (match.Matcher, error) {
+func buildRuntimeMatcher(runtimeConfig config.RuntimeConfig, runtimeLogger wt.Logger) (match.Matcher, error) {
 	strategy := runtimeConfig.Match.Strategy
 	if err := config.ValidateRuntimeMatchStrategy(strategy); err != nil {
 		return nil, fmt.Errorf("validate runtime match strategy: %w", err)
@@ -357,6 +357,6 @@ func matchStrategyPointer(value config.MatchStrategy) *config.MatchStrategy {
 	return &value
 }
 
-func worktreeLayoutPointer(value zw.WorktreeLayout) *zw.WorktreeLayout {
+func worktreeLayoutPointer(value wt.WorktreeLayout) *wt.WorktreeLayout {
 	return &value
 }

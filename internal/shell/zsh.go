@@ -1,7 +1,7 @@
 package shell
 
 func renderZshInitScript() string {
-	return `__zw_is_passthrough_subcommand() {
+	return `__wt_is_passthrough_subcommand() {
   case "${1-}" in
     init|version|help)
       return 0
@@ -12,21 +12,21 @@ func renderZshInitScript() string {
   esac
 }
 
-zw() {
+wt() {
   emulate -L zsh
 
-  if __zw_is_passthrough_subcommand "${1-}"; then
-    command zw "$@"
+  if __wt_is_passthrough_subcommand "${1-}"; then
+    command wt "$@"
     return $?
   fi
 
   if [[ ! -t 1 ]]; then
-    command zw "$@"
+    command wt "$@"
     return $?
   fi
 
   local output exit_code
-  output="$(command zw "$@")"
+  output="$(command wt "$@")"
   exit_code=$?
 
   if (( exit_code != 0 )); then

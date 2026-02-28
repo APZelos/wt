@@ -3,8 +3,8 @@ package config_test
 import (
 	"testing"
 
-	"github.com/apzelos/zw"
-	"github.com/apzelos/zw/internal/config"
+	"github.com/apzelos/wt"
+	"github.com/apzelos/wt/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -12,7 +12,7 @@ import (
 func Test_RenderLayerConfigTOML(t *testing.T) {
 	t.Run("should render only worktree section when layout is configured", func(t *testing.T) {
 		output, err := config.RenderLayerConfigTOML(config.LayerConfig{
-			Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(zw.WorktreeLayoutSibling)},
+			Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(wt.WorktreeLayoutSibling)},
 		})
 
 		require.NoError(t, err)
@@ -23,7 +23,7 @@ func Test_RenderLayerConfigTOML(t *testing.T) {
 		output, err := config.RenderLayerConfigTOML(config.LayerConfig{
 			Debug:    config.DebugLayerConfig{Enabled: boolPointer(true)},
 			Match:    config.MatchLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyFuzzy)},
-			Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(zw.WorktreeLayoutSubdir)},
+			Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(wt.WorktreeLayoutSubdir)},
 		})
 
 		require.NoError(t, err)
@@ -32,7 +32,7 @@ func Test_RenderLayerConfigTOML(t *testing.T) {
 
 	t.Run("should return error when worktree layout value is invalid", func(t *testing.T) {
 		output, err := config.RenderLayerConfigTOML(config.LayerConfig{
-			Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(zw.WorktreeLayout("unknown"))},
+			Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(wt.WorktreeLayout("unknown"))},
 		})
 
 		require.Error(t, err)
@@ -45,7 +45,7 @@ func Test_RenderLayerConfigTOML(t *testing.T) {
 		layerConfig := config.LayerConfig{
 			Debug:    config.DebugLayerConfig{Enabled: boolPointer(false)},
 			Match:    config.MatchLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyExact)},
-			Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(zw.WorktreeLayoutSibling)},
+			Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(wt.WorktreeLayoutSibling)},
 		}
 
 		firstOutput, firstErr := config.RenderLayerConfigTOML(layerConfig)

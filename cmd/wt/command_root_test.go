@@ -58,8 +58,8 @@ func Test_RootCommand(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Contains(t, stdout, "Usage:")
-		assert.Contains(t, stdout, "zw -- version")
-		assert.Contains(t, stdout, "zw -- config")
+		assert.Contains(t, stdout, "wt -- version")
+		assert.Contains(t, stdout, "wt -- config")
 		assert.Empty(t, stderr)
 		assert.False(t, called)
 	})
@@ -68,26 +68,26 @@ func Test_RootCommand(t *testing.T) {
 		capturedQuery := ""
 		cmd := mustNewRootCommand(t, func(_ context.Context, _ *cobra.Command, queryInput string) (string, error) {
 			capturedQuery = queryInput
-			return "/Users/me/src/zw-main", nil
+			return "/Users/me/src/wt-main", nil
 		})
 
 		stdout, stderr, err := executeCommand(cmd, "--", "version")
 
 		require.NoError(t, err)
-		assert.Equal(t, "/Users/me/src/zw-main\n", stdout)
+		assert.Equal(t, "/Users/me/src/wt-main\n", stdout)
 		assert.Empty(t, stderr)
 		assert.Equal(t, "version", capturedQuery)
 	})
 
 	t.Run("should map handler output to stdout when query resolves to a target", func(t *testing.T) {
 		cmd := mustNewRootCommand(t, func(context.Context, *cobra.Command, string) (string, error) {
-			return "/Users/me/src/zw-my-feature", nil
+			return "/Users/me/src/wt-my-feature", nil
 		})
 
 		stdout, stderr, err := executeCommand(cmd, "my-feature")
 
 		require.NoError(t, err)
-		assert.Equal(t, "/Users/me/src/zw-my-feature\n", stdout)
+		assert.Equal(t, "/Users/me/src/wt-my-feature\n", stdout)
 		assert.Empty(t, stderr)
 	})
 

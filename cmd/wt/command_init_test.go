@@ -35,7 +35,7 @@ func Test_InitCommand(t *testing.T) {
 
 	t.Run("should map handler output to stdout for valid shell argument", func(t *testing.T) {
 		cmd := mustNewInitCommand(t, func(cmd *cobra.Command, _ string) error {
-			_, err := cmd.OutOrStdout().Write([]byte("zw() {\n  command zw \"$@\"\n}\n"))
+			_, err := cmd.OutOrStdout().Write([]byte("wt() {\n  command wt \"$@\"\n}\n"))
 			if err != nil {
 				return fmt.Errorf("write init output: %w", err)
 			}
@@ -46,8 +46,8 @@ func Test_InitCommand(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd, "zsh")
 
 		require.NoError(t, err)
-		assert.Contains(t, stdout, "zw() {")
-		assert.Contains(t, stdout, "command zw \"$@\"")
+		assert.Contains(t, stdout, "wt() {")
+		assert.Contains(t, stdout, "command wt \"$@\"")
 		assert.Empty(t, stderr)
 	})
 

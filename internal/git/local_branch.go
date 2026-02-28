@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/apzelos/zw"
+	"github.com/apzelos/wt"
 )
 
-func (client *Client) ListLocalBranches(ctx context.Context) ([]zw.Candidate, error) {
+func (client *Client) ListLocalBranches(ctx context.Context) ([]wt.Candidate, error) {
 	commandArgs := []string{"for-each-ref", "--format=%(refname)", "refs/heads"}
 	commandSummary := strings.Join(commandArgs, " ")
 
@@ -28,7 +28,7 @@ func (client *Client) ListLocalBranches(ctx context.Context) ([]zw.Candidate, er
 		return nil, fmt.Errorf("run git %s: %w", commandSummary, err)
 	}
 
-	candidates := make([]zw.Candidate, 0, bytes.Count(stdout, []byte("\n"))+1)
+	candidates := make([]wt.Candidate, 0, bytes.Count(stdout, []byte("\n"))+1)
 	scanner := bufio.NewScanner(bytes.NewReader(stdout))
 
 	for scanner.Scan() {
@@ -37,14 +37,14 @@ func (client *Client) ListLocalBranches(ctx context.Context) ([]zw.Candidate, er
 			continue
 		}
 
-		candidate := zw.Candidate{
-			Type:         zw.CandidateTypeLocalBranch,
+		candidate := wt.Candidate{
+			Type:         wt.CandidateTypeLocalBranch,
 			Display:      branchName,
 			Target:       branchName,
 			CollisionKey: branchName,
 		}
 
-		candidate.AddTerm(zw.MatchTerm{Value: branchName, Source: zw.MatchTermSourceBranch})
+		candidate.AddTerm(wt.MatchTerm{Value: branchName, Source: wt.MatchTermSourceBranch})
 
 		candidates = append(candidates, candidate)
 	}

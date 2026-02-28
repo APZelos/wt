@@ -3,22 +3,22 @@
 ## Purpose
 
 This document is the implementation guide for creating and evolving CLI commands
-in `zw`.
+in `wt`.
 
 Use it when you add a new command or refactor an existing one.
 
 ## Source of Truth
 
-- Command wiring lives in `cmd/zw`.
+- Command wiring lives in `cmd/wt`.
 - Command behavior lives in handler structs under `internal/command`.
-- Shared runtime config/logger resolution lives in `cmd/zw/runtime.go`.
+- Shared runtime config/logger resolution lives in `cmd/wt/runtime.go`.
 
 If this document and code disagree, treat that as a bug and fix one of them
 immediately.
 
 ## Architecture Boundaries
 
-1. `cmd/zw` owns Cobra command definitions and CLI composition.
+1. `cmd/wt` owns Cobra command definitions and CLI composition.
 2. `internal/command` owns business behavior only (no Cobra command creation).
 3. Handlers follow constructor pattern:
     - `New<Name>Handler(deps <Name>HandlerDeps) (*<Name>Handler, error)`
@@ -33,7 +33,7 @@ immediately.
 
 ## Current Command Pattern
 
-Each command adapter in `cmd/zw` receives a single handler function.
+Each command adapter in `cmd/wt` receives a single handler function.
 
 Example shape:
 
@@ -46,7 +46,7 @@ func newRootCommand(handle rootCommandHandler) (*cobra.Command, error) {
     }
 
     return &cobra.Command{
-        Use: "zw [query]",
+        Use: "wt [query]",
         RunE: func(cmd *cobra.Command, args []string) error {
             target, err := handle(cmd.Context(), cmd, args[0])
             if err != nil {
@@ -69,7 +69,7 @@ Use callback signatures that match the command shape:
 
 ## How To Add a New Command
 
-Assume we are adding `zw foo`.
+Assume we are adding `wt foo`.
 
 ### 1) Create handler behavior in `internal/command`
 
@@ -90,12 +90,12 @@ Template:
 package command
 
 type FooHandler struct {
-    logger zw.Logger
+    logger wt.Logger
     service FooService
 }
 
 type FooHandlerDeps struct {
-    Logger  zw.Logger
+    Logger  wt.Logger
     Service FooService
 }
 
@@ -115,12 +115,12 @@ func (handler *FooHandler) Handle(ctx context.Context, name string) (string, err
 }
 ```
 
-### 2) Create Cobra adapter in `cmd/zw`
+### 2) Create Cobra adapter in `cmd/wt`
 
 Files:
 
-- `cmd/zw/command_foo.go`
-- `cmd/zw/command_foo_test.go`
+- `cmd/wt/command_foo.go`
+- `cmd/wt/command_foo_test.go`
 
 Responsibilities:
 
@@ -159,7 +159,7 @@ func newFooCommand(handle fooCommandHandler) (*cobra.Command, error) {
 
 File:
 
-- `cmd/zw/cli.go`
+- `cmd/wt/cli.go`
 
 Pattern:
 
@@ -222,15 +222,15 @@ For every command:
     - constructor missing deps
     - happy path
     - unhappy paths
-2. Adapter tests (`cmd/zw/command_*_test.go`)
+2. Adapter tests (`cmd/wt/command_*_test.go`)
     - constructor nil handler
     - arg validation mapping
     - output mapping
     - error propagation
-3. CLI composition tests (`cmd/zw/cli_test.go`)
+3. CLI composition tests (`cmd/wt/cli_test.go`)
     - command is attached to root
     - representative command execution works
-4. Runtime unit tests (`cmd/zw/runtime_test.go`) when runtime behavior changes
+4. Runtime unit tests (`cmd/wt/runtime_test.go`) when runtime behavior changes
     - config merge precedence where applicable
     - happy path and unhappy path for new runtime method(s)
 
@@ -260,8 +260,8 @@ Direct lint invocation (equivalent to `make lint`):
 
 Use these files as examples:
 
-- `cmd/zw/command_*`
-- `cmd/zw/runtime.go`
+- `cmd/wt/command_*`
+- `cmd/wt/runtime.go`
 - `internal/command/*`
 
 ## Maintenance

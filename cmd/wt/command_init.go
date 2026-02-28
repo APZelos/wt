@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/apzelos/zw/internal/shell"
+	"github.com/apzelos/wt/internal/shell"
 	"github.com/spf13/cobra"
 )
 
@@ -25,19 +25,19 @@ func newInitCommand(handle initCommandHandler) (*cobra.Command, error) {
 	return &cobra.Command{
 		Use:   "init <shell>",
 		Short: "Print shell integration script",
-		Long: strings.TrimSpace(`Print shell integration script for zw.
+		Long: strings.TrimSpace(`Print shell integration script for wt.
 
 Add this output to your shell startup file manually, for example:
 
-  eval "$(zw init zsh)"
+  eval "$(wt init zsh)"
 
 Navigation mode contract:
   - success: stdout contains one absolute directory path and exit status is 0
   - cancel/error: stdout is empty and exit status is non-zero
   - diagnostics are written to stderr`),
-		Example: strings.TrimSpace(`eval "$(zw init zsh)"
-zw <query>
-cd "$(zw <query>)"`),
+		Example: strings.TrimSpace(`eval "$(wt init zsh)"
+wt <query>
+cd "$(wt <query>)"`),
 		Args:          validateInitArgs,
 		SilenceErrors: true,
 		SilenceUsage:  true,

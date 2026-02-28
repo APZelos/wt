@@ -6,16 +6,16 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/apzelos/zw"
+	"github.com/apzelos/wt"
 	"github.com/sahilm/fuzzy"
 )
 
 type FuzzyMatcher struct {
-	logger zw.Logger
+	logger wt.Logger
 }
 
 type FuzzyMatcherDeps struct {
-	Logger zw.Logger
+	Logger wt.Logger
 }
 
 var ErrFuzzyMatcherLoggerRequired = errors.New("logger is required")
@@ -29,7 +29,7 @@ func NewFuzzyMatcher(deps FuzzyMatcherDeps) (*FuzzyMatcher, error) {
 	return matcher, nil
 }
 
-func (matcher *FuzzyMatcher) Match(ctx context.Context, candidates []zw.Candidate, query string) ([]zw.Candidate, error) {
+func (matcher *FuzzyMatcher) Match(ctx context.Context, candidates []wt.Candidate, query string) ([]wt.Candidate, error) {
 	if err := matcher.validate(); err != nil {
 		return nil, err
 	}
@@ -87,7 +87,7 @@ func (matcher *FuzzyMatcher) Match(ctx context.Context, candidates []zw.Candidat
 		return nil, fmt.Errorf("fuzzy match canceled before sorting results: %w", err)
 	}
 
-	matches := make([]zw.Candidate, len(scoredCandidates))
+	matches := make([]wt.Candidate, len(scoredCandidates))
 	for matchIndex, candidateMatch := range scoredCandidates {
 		matches[matchIndex] = candidateMatch.candidate
 	}
@@ -106,12 +106,12 @@ func (matcher *FuzzyMatcher) validate() error {
 }
 
 type scoredCandidate struct {
-	candidate  zw.Candidate
+	candidate  wt.Candidate
 	score      int
 	inputOrder int
 }
 
-func bestCandidateScore(ctx context.Context, candidate zw.Candidate, query string) (int, bool, error) {
+func bestCandidateScore(ctx context.Context, candidate wt.Candidate, query string) (int, bool, error) {
 	highestScore := 0
 	matchedCandidate := false
 

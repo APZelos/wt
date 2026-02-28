@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/apzelos/zw/internal/shell"
+	"github.com/apzelos/wt/internal/shell"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -43,7 +43,7 @@ func Test_RenderInitScript(t *testing.T) {
 	}{
 		{
 			name:   "should include recursion-safe command call",
-			needle: `command zw "$@"`,
+			needle: `command wt "$@"`,
 		},
 		{
 			name:   "should include zsh option isolation",
@@ -55,7 +55,7 @@ func Test_RenderInitScript(t *testing.T) {
 		},
 		{
 			name:   "should include pass-through subcommand guard",
-			needle: "__zw_is_passthrough_subcommand",
+			needle: "__wt_is_passthrough_subcommand",
 		},
 		{
 			name:   "should include non-tty bypass guard",
