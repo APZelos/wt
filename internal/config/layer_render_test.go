@@ -36,6 +36,7 @@ func Test_RenderLayerConfigTOML(t *testing.T) {
 		})
 
 		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeLayout)
 		assert.ErrorContains(t, err, "invalid worktree layout")
 		assert.Empty(t, output)
 	})

@@ -16,7 +16,7 @@ func Test_New(t *testing.T) {
 		prompter, err := New(Deps{Output: &bytes.Buffer{}})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "prompt input is required")
+		assert.ErrorIs(t, err, ErrPromptInputRequired)
 		assert.Nil(t, prompter)
 	})
 
@@ -24,7 +24,7 @@ func Test_New(t *testing.T) {
 		prompter, err := New(Deps{Input: bytes.NewBufferString("")})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "prompt output is required")
+		assert.ErrorIs(t, err, ErrPromptOutputRequired)
 		assert.Nil(t, prompter)
 	})
 }
@@ -66,7 +66,7 @@ func Test_resolveConfirmPrompt(t *testing.T) {
 		resolvedPrompt, err := resolveConfirmPrompt(ConfirmPrompt{Message: "   "})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "confirm prompt message is required")
+		assert.ErrorIs(t, err, ErrConfirmPromptMessageRequired)
 		assert.Equal(t, ConfirmPrompt{}, resolvedPrompt)
 	})
 
@@ -83,7 +83,7 @@ func Test_resolveSelectOnePrompt(t *testing.T) {
 		resolvedPrompt, err := resolveSelectOnePrompt(SelectOnePrompt{Title: "Choose:"})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "select-one prompt options are required")
+		assert.ErrorIs(t, err, ErrSelectOnePromptOptionsRequired)
 		assert.Equal(t, SelectOnePrompt{}, resolvedPrompt)
 	})
 
@@ -93,6 +93,7 @@ func Test_resolveSelectOnePrompt(t *testing.T) {
 		})
 
 		require.Error(t, err)
+		assert.ErrorIs(t, err, ErrSelectOnePromptOption)
 		assert.ErrorContains(t, err, "select-one prompt option #1 value is required")
 		assert.Equal(t, SelectOnePrompt{}, resolvedPrompt)
 	})

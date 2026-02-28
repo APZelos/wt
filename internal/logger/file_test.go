@@ -155,9 +155,11 @@ func Test_DefaultPath(t *testing.T) {
 		t.Setenv("XDG_STATE_HOME", "")
 		t.Setenv("HOME", "")
 
-		_, err := logger.DefaultPath()
+		path, err := logger.DefaultPath()
 
-		assert.Error(t, err)
+		require.Error(t, err)
+		assert.ErrorIs(t, err, logger.ErrLoggerStateHomeUnavailable)
+		assert.Empty(t, path)
 	})
 }
 

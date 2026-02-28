@@ -17,7 +17,7 @@ func Test_NewRootResolver(t *testing.T) {
 		resolver, err := git.NewRootResolver(git.RootResolverDeps{})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "runner is required")
+		assert.ErrorIs(t, err, git.ErrRootResolverRunnerRequired)
 		assert.Nil(t, resolver)
 	})
 
@@ -172,7 +172,7 @@ func Test_RootResolver_FindPrimaryWorktreeRoot(t *testing.T) {
 		primaryWorktreeRoot, err := resolver.FindPrimaryWorktreeRoot(t.Context(), worktreeRoot)
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "does not end with")
+		assert.ErrorIs(t, err, git.ErrCommonGitDirectoryMalformed)
 		assert.Empty(t, primaryWorktreeRoot)
 		runner.AssertExpectations(t)
 	})

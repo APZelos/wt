@@ -123,14 +123,14 @@ func Test_ValidateRuntimeMatchStrategy(t *testing.T) {
 		err := config.ValidateRuntimeMatchStrategy("")
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "unresolved runtime match strategy")
+		assert.ErrorIs(t, err, config.ErrUnresolvedRuntimeMatchStrategy)
 	})
 
 	t.Run("should return error when runtime strategy is unsupported", func(t *testing.T) {
 		err := config.ValidateRuntimeMatchStrategy(config.MatchStrategy("unsupported"))
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "unsupported runtime match strategy")
+		assert.ErrorIs(t, err, config.ErrUnsupportedRuntimeMatchStrategy)
 	})
 }
 
@@ -151,7 +151,7 @@ func Test_ValidateRuntimeWorktreeLayout(t *testing.T) {
 		err := config.ValidateRuntimeWorktreeLayout(zw.WorktreeLayout("unsupported"))
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "unsupported runtime worktree layout")
+		assert.ErrorIs(t, err, config.ErrUnsupportedRuntimeWorktreeLayout)
 	})
 }
 
@@ -174,6 +174,7 @@ func Test_ParseMatchStrategy(t *testing.T) {
 		_, err := config.ParseMatchStrategy("unknown")
 
 		assert.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidMatchStrategy)
 		assert.ErrorContains(t, err, "invalid match strategy")
 		assert.ErrorContains(t, err, "supported: exact, hybrid, fuzzy")
 	})
@@ -198,6 +199,7 @@ func Test_ParseWorktreeLayout(t *testing.T) {
 		_, err := config.ParseWorktreeLayout("unknown")
 
 		assert.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeLayout)
 		assert.ErrorContains(t, err, "invalid worktree layout")
 		assert.ErrorContains(t, err, "supported: sibling, subdir")
 	})

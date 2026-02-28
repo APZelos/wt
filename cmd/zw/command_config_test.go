@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -14,7 +15,7 @@ func Test_ConfigCommand(t *testing.T) {
 		cmd, err := newConfigCommand(nil)
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "config handler is required")
+		assert.ErrorIs(t, err, ErrConfigHandlerRequired)
 		assert.Nil(t, cmd)
 	})
 
@@ -35,7 +36,11 @@ func Test_ConfigCommand(t *testing.T) {
 	t.Run("should map handler output to stdout", func(t *testing.T) {
 		cmd := mustNewConfigCommand(t, func(cmd *cobra.Command) error {
 			_, err := cmd.OutOrStdout().Write([]byte("[debug]\nenabled = false\n"))
-			return err
+			if err != nil {
+				return fmt.Errorf("write config output: %w", err)
+			}
+
+			return nil
 		})
 
 		stdout, stderr, err := executeCommand(cmd)

@@ -16,7 +16,7 @@ func Test_VersionHandler(t *testing.T) {
 		handler, err := command.NewVersionHandler(command.VersionHandlerDeps{})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "logger is required")
+		assert.ErrorIs(t, err, command.ErrVersionHandlerLoggerRequired)
 		assert.Nil(t, handler)
 	})
 

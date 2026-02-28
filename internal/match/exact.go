@@ -3,6 +3,7 @@ package match
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/apzelos/zw"
@@ -15,6 +16,8 @@ type ExactMatcher struct {
 type ExactMatcherDeps struct {
 	Logger zw.Logger
 }
+
+var ErrExactMatcherLoggerRequired = errors.New("logger is required")
 
 func NewExactMatcher(deps ExactMatcherDeps) (*ExactMatcher, error) {
 	matcher := &ExactMatcher{logger: deps.Logger}
@@ -31,7 +34,7 @@ func (matcher *ExactMatcher) Match(ctx context.Context, candidates []zw.Candidat
 	}
 
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("exact match canceled before search: %w", err)
 	}
 
 	normalizedQuery := strings.TrimSpace(query)
@@ -44,7 +47,7 @@ func (matcher *ExactMatcher) Match(ctx context.Context, candidates []zw.Candidat
 
 	for _, candidate := range candidates {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("exact match canceled while scanning candidates: %w", err)
 		}
 
 		for _, term := range candidate.Terms {
@@ -68,7 +71,7 @@ func (matcher *ExactMatcher) Match(ctx context.Context, candidates []zw.Candidat
 
 func (matcher *ExactMatcher) validate() error {
 	if matcher == nil || matcher.logger == nil {
-		return errors.New("logger is required")
+		return ErrExactMatcherLoggerRequired
 	}
 
 	return nil

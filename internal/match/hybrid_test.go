@@ -19,7 +19,7 @@ func Test_HybridMatcher_Match(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "at least one matcher is required")
+		assert.ErrorIs(t, err, match.ErrHybridMatchersRequired)
 		assert.Nil(t, hybridMatcher)
 	})
 
@@ -30,6 +30,7 @@ func Test_HybridMatcher_Match(t *testing.T) {
 		})
 
 		require.Error(t, err)
+		assert.ErrorIs(t, err, match.ErrHybridMatcherIndexRequired)
 		assert.ErrorContains(t, err, "matcher at index 1 is required")
 		assert.Nil(t, hybridMatcher)
 	})
@@ -40,7 +41,7 @@ func Test_HybridMatcher_Match(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "logger is required")
+		assert.ErrorIs(t, err, match.ErrHybridMatcherLoggerRequired)
 		assert.Nil(t, hybridMatcher)
 	})
 

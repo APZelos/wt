@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -165,10 +166,31 @@ func Test_buildRuntimeMatcher(t *testing.T) {
 func Test_Runtime_Config(t *testing.T) {
 	setIsolatedGlobalConfigHome(t)
 
+	t.Run("should return error when runtime config context is nil", func(t *testing.T) {
+		var runtimeContext context.Context
+
+		_, err := NewRuntime().Config(runtimeContext, newRuntimeConfigCommand(t))
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, ErrRuntimeContextRequired)
+	})
+
+	t.Run("should propagate canceled context when resolving local config", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		_, err := NewRuntime().Config(ctx, newRuntimeConfigCommand(t))
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, context.Canceled)
+	})
+
 	t.Run("should default match strategy to hybrid when no source overrides it", func(t *testing.T) {
 		setWorkingDirectory(t, t.TempDir())
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.Equal(t, config.MatchStrategyHybrid, runtimeConfig.Match.Strategy)
@@ -177,7 +199,7 @@ func Test_Runtime_Config(t *testing.T) {
 	t.Run("should keep worktree layout unresolved when no source overrides it", func(t *testing.T) {
 		setWorkingDirectory(t, t.TempDir())
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.Empty(t, runtimeConfig.Worktree.Layout)
@@ -194,7 +216,7 @@ func Test_Runtime_Config(t *testing.T) {
 			config.LayerConfig{Debug: config.DebugLayerConfig{Enabled: &debugEnabledHighPriority}},
 		)
 
-		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := rt.Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.True(t, runtimeConfig.Debug.Enabled)
@@ -208,7 +230,7 @@ func Test_Runtime_Config(t *testing.T) {
 			config.LayerConfig{Match: config.MatchLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyFuzzy)}},
 		)
 
-		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := rt.Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.Equal(t, config.MatchStrategyFuzzy, runtimeConfig.Match.Strategy)
@@ -226,7 +248,7 @@ func Test_Runtime_Config(t *testing.T) {
 			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Layout: &subdirLayout}},
 		)
 
-		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := rt.Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.Equal(t, zw.WorktreeLayoutSubdir, runtimeConfig.Worktree.Layout)
@@ -237,7 +259,7 @@ func Test_Runtime_Config(t *testing.T) {
 
 		rt := newTestRuntime(config.DefaultLayerConfig())
 
-		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t, "--debug"))
+		runtimeConfig, err := rt.Config(t.Context(), newRuntimeConfigCommand(t, "--debug"))
 
 		require.NoError(t, err)
 		assert.True(t, runtimeConfig.Debug.Enabled)
@@ -248,7 +270,7 @@ func Test_Runtime_Config(t *testing.T) {
 
 		rt := newTestRuntime(config.DefaultLayerConfig())
 
-		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t, "--match-strategy", "fuzzy"))
+		runtimeConfig, err := rt.Config(t.Context(), newRuntimeConfigCommand(t, "--match-strategy", "fuzzy"))
 
 		require.NoError(t, err)
 		assert.Equal(t, config.MatchStrategyFuzzy, runtimeConfig.Match.Strategy)
@@ -259,7 +281,7 @@ func Test_Runtime_Config(t *testing.T) {
 
 		rt := newTestRuntime(config.DefaultLayerConfig())
 
-		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t, "--match-strategy", "HyBrId"))
+		runtimeConfig, err := rt.Config(t.Context(), newRuntimeConfigCommand(t, "--match-strategy", "HyBrId"))
 
 		require.NoError(t, err)
 		assert.Equal(t, config.MatchStrategyHybrid, runtimeConfig.Match.Strategy)
@@ -270,7 +292,7 @@ func Test_Runtime_Config(t *testing.T) {
 
 		rt := newTestRuntime(config.DefaultLayerConfig())
 
-		_, err := rt.Config(newRuntimeConfigCommand(t, "--match-strategy", "unsupported"))
+		_, err := rt.Config(t.Context(), newRuntimeConfigCommand(t, "--match-strategy", "unsupported"))
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "match-strategy")
@@ -285,7 +307,7 @@ func Test_Runtime_Config(t *testing.T) {
 			Debug: config.DebugLayerConfig{Enabled: &debugEnabled},
 		})
 
-		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t, "--debug=false"))
+		runtimeConfig, err := rt.Config(t.Context(), newRuntimeConfigCommand(t, "--debug=false"))
 
 		require.NoError(t, err)
 		assert.False(t, runtimeConfig.Debug.Enabled)
@@ -299,7 +321,7 @@ func Test_Runtime_Config(t *testing.T) {
 			Debug: config.DebugLayerConfig{Enabled: &debugEnabled},
 		})
 
-		runtimeConfig, err := rt.Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := rt.Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.True(t, runtimeConfig.Debug.Enabled)
@@ -313,7 +335,7 @@ func Test_Runtime_Config(t *testing.T) {
 		require.NoError(t, os.MkdirAll(nestedDirectory, 0o755))
 		setWorkingDirectory(t, nestedDirectory)
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.True(t, runtimeConfig.Debug.Enabled)
@@ -327,7 +349,7 @@ func Test_Runtime_Config(t *testing.T) {
 		require.NoError(t, os.MkdirAll(nestedDirectory, 0o755))
 		setWorkingDirectory(t, nestedDirectory)
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.Equal(t, zw.WorktreeLayoutSibling, runtimeConfig.Worktree.Layout)
@@ -341,7 +363,7 @@ func Test_Runtime_Config(t *testing.T) {
 		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
 		writeGlobalConfig(t, globalConfigHome, "[debug]\nenabled = true\n")
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.True(t, runtimeConfig.Debug.Enabled)
@@ -356,7 +378,7 @@ func Test_Runtime_Config(t *testing.T) {
 		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
 		writeGlobalConfig(t, globalConfigHome, "[debug]\nenabled = true\n")
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.False(t, runtimeConfig.Debug.Enabled)
@@ -371,7 +393,7 @@ func Test_Runtime_Config(t *testing.T) {
 		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
 		writeGlobalConfig(t, globalConfigHome, "[worktree]\nlayout = \"sibling\"\n")
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.Equal(t, zw.WorktreeLayoutSubdir, runtimeConfig.Worktree.Layout)
@@ -386,7 +408,7 @@ func Test_Runtime_Config(t *testing.T) {
 		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
 		writeGlobalConfig(t, globalConfigHome, "[debug]\nenabled = true\n")
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t, "--debug=false"))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t, "--debug=false"))
 
 		require.NoError(t, err)
 		assert.False(t, runtimeConfig.Debug.Enabled)
@@ -401,7 +423,7 @@ func Test_Runtime_Config(t *testing.T) {
 		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
 		writeGlobalConfig(t, globalConfigHome, "[match]\nstrategy = \"fuzzy\"\n")
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t, "--match-strategy", "hybrid"))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t, "--match-strategy", "hybrid"))
 
 		require.NoError(t, err)
 		assert.Equal(t, config.MatchStrategyHybrid, runtimeConfig.Match.Strategy)
@@ -419,7 +441,7 @@ func Test_Runtime_Config(t *testing.T) {
 		require.NoError(t, os.MkdirAll(filepath.Dir(homeGlobalConfigPath), 0o755))
 		require.NoError(t, os.WriteFile(homeGlobalConfigPath, []byte("[debug]\nenabled = true\n"), 0o644))
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.True(t, runtimeConfig.Debug.Enabled)
@@ -432,7 +454,7 @@ func Test_Runtime_Config(t *testing.T) {
 		t.Setenv(xdgConfigHomeEnvironmentName, "")
 		t.Setenv(homeEnvironmentName, "")
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.False(t, runtimeConfig.Debug.Enabled)
@@ -443,7 +465,7 @@ func Test_Runtime_Config(t *testing.T) {
 		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n")
 		setWorkingDirectory(t, repositoryRoot)
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t, "--debug=false"))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t, "--debug=false"))
 
 		require.NoError(t, err)
 		assert.False(t, runtimeConfig.Debug.Enabled)
@@ -455,7 +477,7 @@ func Test_Runtime_Config(t *testing.T) {
 		require.NoError(t, os.WriteFile(localConfigPath, []byte("[debug]\nenabled = \"yes\"\n"), 0o644))
 		setWorkingDirectory(t, repositoryRoot)
 
-		_, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		_, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, localConfigPath)
@@ -467,7 +489,7 @@ func Test_Runtime_Config(t *testing.T) {
 		require.NoError(t, os.WriteFile(localConfigPath, []byte("[match]\nstrategy = \"unknown\"\n"), 0o644))
 		setWorkingDirectory(t, repositoryRoot)
 
-		_, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		_, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, localConfigPath)
@@ -480,7 +502,7 @@ func Test_Runtime_Config(t *testing.T) {
 		require.NoError(t, os.WriteFile(localConfigPath, []byte("[worktree]\nlayout = \"unknown\"\n"), 0o644))
 		setWorkingDirectory(t, repositoryRoot)
 
-		_, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		_, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, localConfigPath)
@@ -495,7 +517,7 @@ func Test_Runtime_Config(t *testing.T) {
 		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
 		globalConfigPath := writeGlobalConfig(t, globalConfigHome, "[debug]\nenabled = \"yes\"\n")
 
-		_, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		_, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, globalConfigPath)
@@ -509,7 +531,7 @@ func Test_Runtime_Config(t *testing.T) {
 		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
 		globalConfigPath := writeGlobalConfig(t, globalConfigHome, "[match]\nstrategy = \"unknown\"\n")
 
-		_, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		_, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, globalConfigPath)
@@ -524,7 +546,7 @@ func Test_Runtime_Config(t *testing.T) {
 		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
 		globalConfigPath := writeGlobalConfig(t, globalConfigHome, "[worktree]\nlayout = \"unknown\"\n")
 
-		_, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		_, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, globalConfigPath)
@@ -535,7 +557,7 @@ func Test_Runtime_Config(t *testing.T) {
 		outsideRepositoryDirectory := t.TempDir()
 		setWorkingDirectory(t, outsideRepositoryDirectory)
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.False(t, runtimeConfig.Debug.Enabled)
@@ -549,7 +571,7 @@ func Test_Runtime_Config(t *testing.T) {
 		require.NoError(t, os.MkdirAll(nestedDirectory, 0o755))
 		setWorkingDirectory(t, nestedDirectory)
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.True(t, runtimeConfig.Debug.Enabled)
@@ -560,7 +582,7 @@ func Test_Runtime_Config(t *testing.T) {
 		writeLocalConfig(t, primaryWorktreeDirectory, "[debug]\nenabled = true\n")
 		setWorkingDirectory(t, linkedWorktreeDirectory)
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.True(t, runtimeConfig.Debug.Enabled)
@@ -572,7 +594,7 @@ func Test_Runtime_Config(t *testing.T) {
 		writeLocalConfig(t, linkedWorktreeDirectory, "[debug]\nenabled = true\n")
 		setWorkingDirectory(t, linkedWorktreeDirectory)
 
-		runtimeConfig, err := NewRuntime().Config(newRuntimeConfigCommand(t))
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
 
 		require.NoError(t, err)
 		assert.True(t, runtimeConfig.Debug.Enabled)
@@ -643,7 +665,7 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 		err := NewRuntime().PersistLocalWorktreeLayout(zw.WorktreeLayoutSibling)
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "outside a git repository")
+		assert.ErrorIs(t, err, ErrPersistLocalConfigOutsideRepository)
 	})
 
 	t.Run("should return error when worktree layout is unsupported", func(t *testing.T) {
@@ -657,7 +679,7 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 		err := NewRuntime().PersistLocalWorktreeLayout("")
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "worktree layout is required")
+		assert.ErrorIs(t, err, ErrRuntimeWorktreeLayoutRequired)
 	})
 
 	t.Run("should write to linked worktree local config when linked local config exists", func(t *testing.T) {

@@ -209,7 +209,7 @@ feature flag client, or config-derived policy object), add a new method to
 
 Rules:
 
-- keep shared config precedence in `Runtime.Config(cmd)`
+- keep shared config precedence in `Runtime.Config(ctx, cmd)`
 - keep shared construction and fail-fast behavior in `Runtime` methods
 - keep command callbacks focused on wiring handlers and mapping I/O
 - add unit tests for every new runtime method
@@ -238,10 +238,15 @@ For every command:
 
 Always run after changes:
 
+- `mise install`
 - `make format`
 - `make lint`
 - `make build`
 - `make test`
+
+Direct lint invocation (equivalent to `make lint`):
+
+- `mise exec -- golangci-lint run ./...`
 
 ## Anti-Patterns
 

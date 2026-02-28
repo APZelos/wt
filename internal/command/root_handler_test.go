@@ -19,7 +19,7 @@ func Test_NewRootHandler(t *testing.T) {
 		handler, err := command.NewRootHandler(command.RootHandlerDeps{Matcher: &stubRootMatcher{}})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "candidate listers are required")
+		assert.ErrorIs(t, err, command.ErrRootCandidateListersRequired)
 		assert.Nil(t, handler)
 	})
 
@@ -29,7 +29,7 @@ func Test_NewRootHandler(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "matcher is required")
+		assert.ErrorIs(t, err, command.ErrRootMatcherRequired)
 		assert.Nil(t, handler)
 	})
 
@@ -42,7 +42,7 @@ func Test_NewRootHandler(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "prompter is required")
+		assert.ErrorIs(t, err, command.ErrRootPrompterRequired)
 		assert.Nil(t, handler)
 	})
 
@@ -55,7 +55,7 @@ func Test_NewRootHandler(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "worktree creator is required")
+		assert.ErrorIs(t, err, command.ErrRootWorktreeCreatorRequired)
 		assert.Nil(t, handler)
 	})
 
@@ -68,7 +68,7 @@ func Test_NewRootHandler(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "worktree layout persister is required")
+		assert.ErrorIs(t, err, command.ErrRootLayoutPersisterRequired)
 		assert.Nil(t, handler)
 	})
 
@@ -83,7 +83,7 @@ func Test_NewRootHandler(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "unsupported root handler worktree layout")
+		assert.ErrorIs(t, err, command.ErrRootUnsupportedWorktreeLayout)
 		assert.Nil(t, handler)
 	})
 }
@@ -98,7 +98,7 @@ func Test_RootHandler_Handle(t *testing.T) {
 		target, err := handler.Handle(t.Context(), "   ")
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "query cannot be empty")
+		assert.ErrorIs(t, err, command.ErrRootQueryRequired)
 		assert.Empty(t, target)
 	})
 
@@ -129,6 +129,7 @@ func Test_RootHandler_Handle(t *testing.T) {
 		target, err := handler.Handle(t.Context(), "main")
 
 		require.Error(t, err)
+		assert.ErrorIs(t, err, command.ErrRootCandidateListerSource)
 		assert.ErrorContains(t, err, "candidate lister for source #1 is nil")
 		assert.Empty(t, target)
 	})
@@ -179,6 +180,7 @@ func Test_RootHandler_Handle(t *testing.T) {
 		target, err := handler.Handle(t.Context(), "feature")
 
 		require.Error(t, err)
+		assert.ErrorIs(t, err, command.ErrRootNoWorktreeMatch)
 		assert.ErrorContains(t, err, `no worktree matches query "feature"`)
 		assert.Empty(t, target)
 	})
@@ -195,6 +197,7 @@ func Test_RootHandler_Handle(t *testing.T) {
 		target, err := handler.Handle(t.Context(), "a")
 
 		require.Error(t, err)
+		assert.ErrorIs(t, err, command.ErrRootMultipleWorktreeMatches)
 		assert.ErrorContains(t, err, `multiple worktrees match query "a"`)
 		assert.Empty(t, target)
 	})
@@ -255,6 +258,7 @@ func Test_RootHandler_Handle(t *testing.T) {
 		target, err := handler.Handle(t.Context(), "feature/login")
 
 		require.Error(t, err)
+		assert.ErrorIs(t, err, command.ErrRootCreateWorktreeDeclined)
 		assert.ErrorContains(t, err, `worktree creation declined for branch "feature/login"`)
 		assert.Empty(t, target)
 		assert.False(t, branchCreator.called)
@@ -345,7 +349,7 @@ func Test_RootHandler_Handle(t *testing.T) {
 		target, err := handler.Handle(t.Context(), "feature/login")
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "selected worktree layout is required")
+		assert.ErrorIs(t, err, command.ErrRootSelectedLayoutRequired)
 		assert.Empty(t, target)
 	})
 
@@ -363,7 +367,7 @@ func Test_RootHandler_Handle(t *testing.T) {
 		target, err := handler.Handle(t.Context(), "feature/login")
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "unsupported root handler worktree layout")
+		assert.ErrorIs(t, err, command.ErrRootUnsupportedWorktreeLayout)
 		assert.Empty(t, target)
 	})
 
@@ -416,7 +420,7 @@ func Test_RootHandler_Handle(t *testing.T) {
 		target, err := handler.Handle(t.Context(), "value")
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "unsupported candidate type")
+		assert.ErrorIs(t, err, command.ErrRootUnsupportedCandidateType)
 		assert.Empty(t, target)
 	})
 

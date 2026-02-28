@@ -10,7 +10,12 @@ import (
 
 const gitMetadataName = ".git"
 
-var ErrWorktreeRootNotFound = errors.New("worktree root not found")
+var (
+	ErrWorktreeRootNotFound        = errors.New("worktree root not found")
+	ErrRootResolverRunnerRequired  = errors.New("runner is required")
+	ErrRootResolverContextRequired = errors.New("context is required")
+	ErrCommonGitDirectoryMalformed = errors.New("common git directory does not end with .git")
+)
 
 type RootResolver struct {
 	runner Runner
@@ -22,7 +27,7 @@ type RootResolverDeps struct {
 
 func NewRootResolver(deps RootResolverDeps) (*RootResolver, error) {
 	if deps.Runner == nil {
-		return nil, errors.New("runner is required")
+		return nil, ErrRootResolverRunnerRequired
 	}
 
 	return &RootResolver{runner: deps.Runner}, nil
@@ -53,31 +58,30 @@ func (resolver *RootResolver) FindPrimaryWorktreeRoot(ctx context.Context, workt
 	commonGitDirectoryPath = filepath.Clean(commonGitDirectoryPath)
 
 	if filepath.Base(commonGitDirectoryPath) != gitMetadataName {
-		return "", fmt.Errorf("common git directory %q does not end with %q", commonGitDirectoryPath, gitMetadataName)
+		return "", fmt.Errorf("%w: %q", ErrCommonGitDirectoryMalformed, commonGitDirectoryPath)
 	}
 
 	return filepath.Dir(commonGitDirectoryPath), nil
 }
 
 func (resolver *RootResolver) gitRevParse(ctx context.Context, directory string, arguments ...string) (string, error) {
-	normalizedContext := ctx
-	if normalizedContext == nil {
-		normalizedContext = context.Background()
+	if ctx == nil {
+		return "", ErrRootResolverContextRequired
 	}
 
 	commandArguments := append([]string{"-C", directory, "rev-parse"}, arguments...)
-	stdout, _, err := resolver.runner.Run(normalizedContext, commandArguments...)
+	stdout, _, err := resolver.runner.Run(ctx, commandArguments...)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("run git %s: %w", strings.Join(commandArguments, " "), err)
 	}
 
 	return strings.TrimSpace(string(stdout)), nil
 }
 
 func isNotAGitRepositoryError(err error) bool {
-	var commandError *CommandError
-	if errors.As(err, &commandError) {
-		stderr := strings.ToLower(strings.TrimSpace(string(commandError.Stderr)))
+	var commandErr *CommandError
+	if errors.As(err, &commandErr) {
+		stderr := strings.ToLower(strings.TrimSpace(string(commandErr.Stderr)))
 		if strings.Contains(stderr, "not a git repository") {
 			return true
 		}

@@ -33,9 +33,16 @@ type SelectOnePrompt struct {
 	Options      []SelectOneOption
 }
 
+var (
+	ErrUnexpectedSelectOnePromptResult  = errors.New("unexpected select-one prompt result")
+	ErrSelectOnePromptSelectionRequired = errors.New("select-one prompt selection is required")
+	ErrSelectOnePromptOptionsRequired   = errors.New("select-one prompt options are required")
+	ErrSelectOnePromptOption            = errors.New("select-one prompt option")
+)
+
 func (prompter *Prompter) SelectOne(ctx context.Context, promptInput SelectOnePrompt) (string, error) {
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return "", fmt.Errorf("select-one prompt canceled before start: %w", err)
 	}
 
 	if !hasInteractivePromptIO(prompter.input, prompter.output) {
@@ -85,7 +92,7 @@ func (prompter *Prompter) SelectOne(ctx context.Context, promptInput SelectOnePr
 
 	resolvedModel, ok := result.(*selectOnePromptModel)
 	if !ok {
-		return "", errors.New("unexpected select-one prompt result")
+		return "", ErrUnexpectedSelectOnePromptResult
 	}
 
 	if resolvedModel.cancelled {
@@ -93,7 +100,7 @@ func (prompter *Prompter) SelectOne(ctx context.Context, promptInput SelectOnePr
 	}
 
 	if resolvedModel.selectedIndex < 0 || resolvedModel.selectedIndex >= len(resolvedModel.options) {
-		return "", errors.New("select-one prompt selection is required")
+		return "", ErrSelectOnePromptSelectionRequired
 	}
 
 	return resolvedModel.options[resolvedModel.selectedIndex].value, nil
@@ -208,7 +215,7 @@ func resolveSelectOnePrompt(promptInput SelectOnePrompt) (SelectOnePrompt, error
 	}
 
 	if len(promptInput.Options) == 0 {
-		return SelectOnePrompt{}, errors.New("select-one prompt options are required")
+		return SelectOnePrompt{}, ErrSelectOnePromptOptionsRequired
 	}
 
 	resolvedOptions := make([]SelectOneOption, 0, len(promptInput.Options))
@@ -229,7 +236,7 @@ func resolveSelectOnePrompt(promptInput SelectOnePrompt) (SelectOnePrompt, error
 func resolveSelectOneOption(option SelectOneOption, optionIndex int) (SelectOneOption, error) {
 	option.Value = strings.TrimSpace(option.Value)
 	if option.Value == "" {
-		return SelectOneOption{}, fmt.Errorf("select-one prompt option #%d value is required", optionIndex+1)
+		return SelectOneOption{}, fmt.Errorf("%w #%d value is required", ErrSelectOnePromptOption, optionIndex+1)
 	}
 
 	option.Label = strings.TrimSpace(option.Label)

@@ -2,6 +2,7 @@ package command
 
 import (
 	"errors"
+	"fmt"
 	"io"
 
 	"github.com/apzelos/zw"
@@ -16,9 +17,11 @@ type ConfigHandlerDeps struct {
 	Logger zw.Logger
 }
 
+var ErrConfigHandlerLoggerRequired = errors.New("logger is required")
+
 func NewConfigHandler(deps ConfigHandlerDeps) (*ConfigHandler, error) {
 	if deps.Logger == nil {
-		return nil, errors.New("logger is required")
+		return nil, ErrConfigHandlerLoggerRequired
 	}
 
 	return &ConfigHandler{logger: deps.Logger}, nil
@@ -30,13 +33,13 @@ func (handler *ConfigHandler) Handle(writer io.Writer, runtimeConfig config.Runt
 	output, err := config.RenderRuntimeConfigTOML(runtimeConfig)
 	if err != nil {
 		handler.logger.Error("render runtime config output: %v", err)
-		return err
+		return fmt.Errorf("render runtime config output: %w", err)
 	}
 
 	_, err = io.WriteString(writer, output)
 	if err != nil {
 		handler.logger.Error("write runtime config output: %v", err)
-		return err
+		return fmt.Errorf("write runtime config output: %w", err)
 	}
 
 	return nil

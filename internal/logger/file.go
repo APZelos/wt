@@ -14,6 +14,13 @@ type FileLogger struct {
 	mu   sync.Mutex
 }
 
+const (
+	logDirectoryMode = 0o750
+	logFileMode      = 0o600
+)
+
+var ErrLoggerStateHomeUnavailable = errors.New("neither $XDG_STATE_HOME nor $HOME is set")
+
 func DefaultPath() (string, error) {
 	if dir := os.Getenv("XDG_STATE_HOME"); dir != "" {
 		return filepath.Join(dir, "zw", "debug.log"), nil
@@ -21,18 +28,19 @@ func DefaultPath() (string, error) {
 
 	home := os.Getenv("HOME")
 	if home == "" {
-		return "", errors.New("neither $XDG_STATE_HOME nor $HOME is set")
+		return "", ErrLoggerStateHomeUnavailable
 	}
 
 	return filepath.Join(home, ".local", "state", "zw", "debug.log"), nil
 }
 
 func New(path string) (*FileLogger, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), logDirectoryMode); err != nil {
 		return nil, fmt.Errorf("creating log directory: %w", err)
 	}
 
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	// #nosec G304 -- log path is resolved from trusted runtime configuration.
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, logFileMode)
 	if err != nil {
 		return nil, fmt.Errorf("opening log file: %w", err)
 	}
@@ -55,7 +63,12 @@ func (logger *FileLogger) Error(format string, args ...any) {
 }
 
 func (logger *FileLogger) Close() error {
-	return logger.file.Close()
+	err := logger.file.Close()
+	if err != nil {
+		return fmt.Errorf("close logger file: %w", err)
+	}
+
+	return nil
 }
 
 func (logger *FileLogger) write(level string, format string, args ...any) {

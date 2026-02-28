@@ -16,13 +16,18 @@ type Deps struct {
 	Logger zw.Logger
 }
 
+var (
+	ErrClientRunnerRequired = errors.New("runner is required")
+	ErrClientLoggerRequired = errors.New("logger is required")
+)
+
 func New(deps Deps) (*Client, error) {
 	if deps.Runner == nil {
-		return nil, errors.New("runner is required")
+		return nil, ErrClientRunnerRequired
 	}
 
 	if deps.Logger == nil {
-		return nil, errors.New("logger is required")
+		return nil, ErrClientLoggerRequired
 	}
 
 	return &Client{runner: deps.Runner, logger: deps.Logger}, nil

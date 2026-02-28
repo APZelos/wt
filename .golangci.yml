@@ -1,0 +1,111 @@
+version: "2"
+
+run:
+  timeout: 8m
+  tests: true
+  relative-path-mode: gomod
+
+linters:
+  default: all
+  disable:
+    - wsl
+    - wsl_v5
+    - exhaustruct
+    - paralleltest
+    - testifylint
+    - dupl
+    - cyclop
+    - funlen
+    - gochecknoglobals
+    - gocognit
+    - gocyclo
+    - godox
+    - goprintffuncname
+    - lll
+    - maintidx
+    - modernize
+    - nlreturn
+    - nonamedreturns
+    - noinlineerr
+    - perfsprint
+    - varnamelen
+    - ireturn
+    - testpackage
+    - thelper
+    - usetesting
+  enable:
+    - forbidigo
+    - nolintlint
+  settings:
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: '^print(ln)?$'
+          msg: use command writers or logger output APIs
+        - pattern: '^fmt\.Print(|f|ln)$'
+          msg: use command writers or logger output APIs
+    dupl:
+      threshold: 100
+    depguard:
+      rules:
+        imports:
+          list-mode: lax
+          files:
+            - $all
+          allow:
+            - $gostd
+            - github.com/apzelos/zw
+            - github.com/apzelos/zw/
+            - github.com/charmbracelet/
+            - github.com/mattn/go-isatty
+            - github.com/pelletier/go-toml/v2
+            - github.com/sahilm/fuzzy
+            - github.com/spf13/cobra
+            - github.com/stretchr/testify/
+    funlen:
+      lines: 50
+      statements: 30
+    gocognit:
+      min-complexity: 15
+    gocyclo:
+      min-complexity: 10
+    lll:
+      line-length: 100
+      tab-width: 1
+    revive:
+      enable-default-rules: false
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: error-return
+        - name: error-strings
+        - name: error-naming
+        - name: if-return
+        - name: increment-decrement
+        - name: receiver-naming
+        - name: superfluous-else
+        - name: unreachable-code
+        - name: var-declaration
+  exclusions:
+    generated: strict
+    rules:
+      - path: _test\.go
+        linters:
+          - err113
+          - funlen
+          - gosec
+          - goprintffuncname
+          - noctx
+
+formatters:
+  enable:
+    - gci
+    - gofmt
+    - gofumpt
+    - goimports
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

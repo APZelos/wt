@@ -15,7 +15,7 @@ func buildCLI() (*cobra.Command, error) {
 	rt := NewRuntime()
 
 	rootCommand, err := newRootCommand(func(ctx context.Context, cmd *cobra.Command, queryInput string) (string, error) {
-		runtimeConfig, err := rt.Config(cmd)
+		runtimeConfig, err := rt.Config(ctx, cmd)
 		if err != nil {
 			return "", fmt.Errorf("resolve runtime config: %w", err)
 		}
@@ -100,7 +100,7 @@ func buildCLI() (*cobra.Command, error) {
 	}
 
 	configCommand, err := newConfigCommand(func(cmd *cobra.Command) error {
-		runtimeConfig, err := rt.Config(cmd)
+		runtimeConfig, err := rt.Config(cmd.Context(), cmd)
 		if err != nil {
 			return fmt.Errorf("resolve runtime config: %w", err)
 		}

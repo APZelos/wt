@@ -23,7 +23,7 @@ func Test_RenderRuntimeConfigTOML(t *testing.T) {
 		output, err := config.RenderRuntimeConfigTOML(config.RuntimeConfig{})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "unresolved runtime match strategy")
+		assert.ErrorIs(t, err, config.ErrUnresolvedRuntimeMatchStrategy)
 		assert.Empty(t, output)
 	})
 
@@ -33,7 +33,7 @@ func Test_RenderRuntimeConfigTOML(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "unsupported runtime match strategy")
+		assert.ErrorIs(t, err, config.ErrUnsupportedRuntimeMatchStrategy)
 		assert.Empty(t, output)
 	})
 
@@ -70,7 +70,7 @@ func Test_RenderRuntimeConfigTOML(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "unsupported runtime worktree layout")
+		assert.ErrorIs(t, err, config.ErrUnsupportedRuntimeWorktreeLayout)
 		assert.Empty(t, output)
 	})
 

@@ -14,41 +14,30 @@ const (
 	worktreeLayoutSubdirectoryDir = ".worktrees"
 )
 
+var (
+	ErrLocalBranchTargetRequired        = errors.New("local branch target is required")
+	ErrRemoteBranchTargetRequired       = errors.New("remote branch target is required")
+	ErrRemoteBranchCollisionKeyRequired = errors.New("remote branch collision key is required")
+	ErrUnsupportedBranchCandidateType   = errors.New("unsupported branch candidate type")
+	ErrWorktreeLayoutRequired           = errors.New("worktree layout is required")
+	ErrUnsupportedWorktreeLayout        = errors.New("unsupported worktree layout")
+	ErrBranchNameRequired               = errors.New("branch name is required")
+	ErrPrimaryWorktreeRootRequired      = errors.New("primary worktree root is required")
+	ErrPrimaryWorktreeRootAbsolute      = errors.New("primary worktree root must be absolute")
+)
+
 func (client *Client) CreateWorktreeForBranchCandidate(ctx context.Context, candidate zw.Candidate, layout zw.WorktreeLayout) (string, error) {
-	branchName := ""
-	branchTarget := ""
-	trackRemoteBranch := false
-
-	switch candidate.Type {
-	case zw.CandidateTypeLocalBranch:
-		if candidate.Target == "" {
-			return "", errors.New("local branch target is required")
-		}
-
-		branchName = candidate.Target
-		branchTarget = candidate.Target
-	case zw.CandidateTypeRemoteBranch:
-		if candidate.Target == "" {
-			return "", errors.New("remote branch target is required")
-		}
-
-		if candidate.CollisionKey == "" {
-			return "", errors.New("remote branch collision key is required")
-		}
-
-		branchName = candidate.CollisionKey
-		branchTarget = candidate.Target
-		trackRemoteBranch = true
-	default:
-		return "", fmt.Errorf("unsupported branch candidate type %q", candidate.Type)
+	branchName, branchTarget, trackRemoteBranch, err := resolveBranchCandidate(candidate)
+	if err != nil {
+		return "", err
 	}
 
 	switch layout {
 	case zw.WorktreeLayout(""):
-		return "", errors.New("worktree layout is required")
+		return "", ErrWorktreeLayoutRequired
 	case zw.WorktreeLayoutSibling, zw.WorktreeLayoutSubdir:
 	default:
-		return "", fmt.Errorf("unsupported worktree layout %q", layout)
+		return "", fmt.Errorf("%w %q", ErrUnsupportedWorktreeLayout, layout)
 	}
 
 	primaryWorktreeRoot, err := client.resolvePrimaryWorktreeRoot(ctx)
@@ -83,6 +72,31 @@ func (client *Client) CreateWorktreeForBranchCandidate(ctx context.Context, cand
 	return worktreePath, nil
 }
 
+func resolveBranchCandidate(candidate zw.Candidate) (string, string, bool, error) {
+	switch candidate.Type {
+	case zw.CandidateTypeLocalBranch:
+		if candidate.Target == "" {
+			return "", "", false, ErrLocalBranchTargetRequired
+		}
+
+		return candidate.Target, candidate.Target, false, nil
+	case zw.CandidateTypeRemoteBranch:
+		if candidate.Target == "" {
+			return "", "", false, ErrRemoteBranchTargetRequired
+		}
+
+		if candidate.CollisionKey == "" {
+			return "", "", false, ErrRemoteBranchCollisionKeyRequired
+		}
+
+		return candidate.CollisionKey, candidate.Target, true, nil
+	case zw.CandidateTypeWorktree:
+		return "", "", false, fmt.Errorf("%w %q", ErrUnsupportedBranchCandidateType, candidate.Type)
+	default:
+		return "", "", false, fmt.Errorf("%w %q", ErrUnsupportedBranchCandidateType, candidate.Type)
+	}
+}
+
 func (client *Client) resolvePrimaryWorktreeRoot(ctx context.Context) (string, error) {
 	rootResolver, err := NewRootResolver(RootResolverDeps{Runner: client.runner})
 	if err != nil {
@@ -104,20 +118,20 @@ func (client *Client) resolvePrimaryWorktreeRoot(ctx context.Context) (string, e
 
 func resolveWorktreePath(primaryWorktreeRoot string, branchName string, layout zw.WorktreeLayout) (string, error) {
 	if branchName == "" {
-		return "", errors.New("branch name is required")
+		return "", ErrBranchNameRequired
 	}
 
 	if primaryWorktreeRoot == "" {
-		return "", errors.New("primary worktree root is required")
+		return "", ErrPrimaryWorktreeRootRequired
 	}
 
 	normalizedPrimaryWorktreeRoot := filepath.Clean(primaryWorktreeRoot)
 	if normalizedPrimaryWorktreeRoot == "." {
-		return "", errors.New("primary worktree root is required")
+		return "", ErrPrimaryWorktreeRootRequired
 	}
 
 	if !filepath.IsAbs(normalizedPrimaryWorktreeRoot) {
-		return "", errors.New("primary worktree root must be absolute")
+		return "", ErrPrimaryWorktreeRootAbsolute
 	}
 
 	switch layout {
@@ -126,7 +140,7 @@ func resolveWorktreePath(primaryWorktreeRoot string, branchName string, layout z
 	case zw.WorktreeLayoutSubdir:
 		return filepath.Join(normalizedPrimaryWorktreeRoot, worktreeLayoutSubdirectoryDir, branchName), nil
 	default:
-		return "", fmt.Errorf("unsupported worktree layout %q", layout)
+		return "", fmt.Errorf("%w %q", ErrUnsupportedWorktreeLayout, layout)
 	}
 }
 

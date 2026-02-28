@@ -17,7 +17,7 @@ func Test_ExactMatcher_Match(t *testing.T) {
 		exactMatcher, err := match.NewExactMatcher(match.ExactMatcherDeps{})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "logger is required")
+		assert.ErrorIs(t, err, match.ErrExactMatcherLoggerRequired)
 		assert.Nil(t, exactMatcher)
 	})
 

@@ -12,9 +12,7 @@ import (
 	"github.com/apzelos/zw"
 )
 
-var (
-	ErrMalformedWorktreePorcelain = errors.New("malformed git worktree porcelain output")
-)
+var ErrMalformedWorktreePorcelain = errors.New("malformed git worktree porcelain output")
 
 func (client *Client) ListWorktrees(ctx context.Context) ([]zw.Candidate, error) {
 	commandArgs := []string{"worktree", "list", "--porcelain"}
@@ -31,7 +29,7 @@ func (client *Client) ListWorktrees(ctx context.Context) ([]zw.Candidate, error)
 
 	if err != nil {
 		client.logger.Error("git command failed: git %s: %v", commandSummary, err)
-		return nil, err
+		return nil, fmt.Errorf("run git %s: %w", commandSummary, err)
 	}
 
 	worktreeList, err := parseWorktreeListPorcelain(stdout)
@@ -40,12 +38,9 @@ func (client *Client) ListWorktrees(ctx context.Context) ([]zw.Candidate, error)
 		return nil, err
 	}
 
-	// TODO: when Candidate shape and the relationship between Candidate and worktree become more stable
-	// we can map the stdout directly to Candidate instead of having worktree as an intermediate layer.
 	candidates := make([]zw.Candidate, 0, len(worktreeList))
 	for _, worktree := range worktreeList {
 		if strings.TrimSpace(worktree.Branch) == "" {
-			// TODO: Handle detached HEAD worktrees once commit-based terms are defined.
 			continue
 		}
 
@@ -128,7 +123,7 @@ func parseWorktreeListPorcelain(data []byte) ([]worktree, error) {
 	}
 
 	if err := scanner.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("scan worktree porcelain output: %w", err)
 	}
 
 	// Handle output without trailing new line

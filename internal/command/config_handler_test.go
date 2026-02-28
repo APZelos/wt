@@ -18,7 +18,7 @@ func Test_ConfigHandler(t *testing.T) {
 		handler, err := command.NewConfigHandler(command.ConfigHandlerDeps{})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "logger is required")
+		assert.ErrorIs(t, err, command.ErrConfigHandlerLoggerRequired)
 		assert.Nil(t, handler)
 	})
 

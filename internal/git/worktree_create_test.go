@@ -87,7 +87,7 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 		}, zw.WorktreeLayoutSibling)
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "remote branch collision key is required")
+		assert.ErrorIs(t, err, git.ErrRemoteBranchCollisionKeyRequired)
 		assert.Empty(t, worktreePath)
 	})
 
@@ -171,7 +171,7 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 		}, zw.WorktreeLayoutSibling)
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "does not end with")
+		assert.ErrorIs(t, err, git.ErrCommonGitDirectoryMalformed)
 		assert.Empty(t, worktreePath)
 		runner.AssertExpectations(t)
 	})
@@ -186,7 +186,7 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 		}, zw.WorktreeLayout("unknown"))
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "unsupported worktree layout")
+		assert.ErrorIs(t, err, git.ErrUnsupportedWorktreeLayout)
 		assert.Empty(t, worktreePath)
 	})
 
@@ -200,7 +200,7 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 		}, zw.WorktreeLayoutSibling)
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "unsupported branch candidate type")
+		assert.ErrorIs(t, err, git.ErrUnsupportedBranchCandidateType)
 		assert.Empty(t, worktreePath)
 	})
 
@@ -215,7 +215,7 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 		}, zw.WorktreeLayoutSibling)
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "remote branch target is required")
+		assert.ErrorIs(t, err, git.ErrRemoteBranchTargetRequired)
 		assert.Empty(t, worktreePath)
 	})
 }

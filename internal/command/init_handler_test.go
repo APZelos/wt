@@ -16,7 +16,7 @@ func Test_InitHandler(t *testing.T) {
 		handler, err := command.NewInitHandler(command.InitHandlerDeps{})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "logger is required")
+		assert.ErrorIs(t, err, command.ErrInitHandlerLoggerRequired)
 		assert.Nil(t, handler)
 	})
 

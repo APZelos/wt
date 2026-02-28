@@ -9,6 +9,11 @@ import (
 
 var ErrInteractivePromptRequired = errors.New("interactive prompt requires terminal stdin and stderr")
 
+var (
+	ErrPromptInputRequired  = errors.New("prompt input is required")
+	ErrPromptOutputRequired = errors.New("prompt output is required")
+)
+
 type Deps struct {
 	Input  io.Reader
 	Output io.Writer
@@ -21,11 +26,11 @@ type Prompter struct {
 
 func New(deps Deps) (*Prompter, error) {
 	if deps.Input == nil {
-		return nil, errors.New("prompt input is required")
+		return nil, ErrPromptInputRequired
 	}
 
 	if deps.Output == nil {
-		return nil, errors.New("prompt output is required")
+		return nil, ErrPromptOutputRequired
 	}
 
 	return &Prompter{input: deps.Input, output: deps.Output}, nil

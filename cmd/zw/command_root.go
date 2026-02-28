@@ -11,9 +11,11 @@ import (
 
 type rootCommandHandler func(ctx context.Context, cmd *cobra.Command, queryInput string) (string, error)
 
+var ErrRootHandlerRequired = errors.New("root handler is required")
+
 func newRootCommand(handle rootCommandHandler) (*cobra.Command, error) {
 	if handle == nil {
-		return nil, errors.New("root handler is required")
+		return nil, ErrRootHandlerRequired
 	}
 
 	rootCommand := &cobra.Command{
@@ -43,7 +45,11 @@ zw -- config`),
 			}
 
 			_, err = fmt.Fprintln(cmd.OutOrStdout(), target)
-			return err
+			if err != nil {
+				return fmt.Errorf("write resolved target output: %w", err)
+			}
+
+			return nil
 		},
 	}
 

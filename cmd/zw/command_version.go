@@ -8,9 +8,11 @@ import (
 
 type versionCommandHandler func(cmd *cobra.Command) error
 
+var ErrVersionHandlerRequired = errors.New("version handler is required")
+
 func newVersionCommand(handle versionCommandHandler) (*cobra.Command, error) {
 	if handle == nil {
-		return nil, errors.New("version handler is required")
+		return nil, ErrVersionHandlerRequired
 	}
 
 	return &cobra.Command{

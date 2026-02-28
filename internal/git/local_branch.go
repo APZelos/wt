@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/apzelos/zw"
@@ -24,7 +25,7 @@ func (client *Client) ListLocalBranches(ctx context.Context) ([]zw.Candidate, er
 
 	if err != nil {
 		client.logger.Error("git command failed: git %s: %v", commandSummary, err)
-		return nil, err
+		return nil, fmt.Errorf("run git %s: %w", commandSummary, err)
 	}
 
 	candidates := make([]zw.Candidate, 0, bytes.Count(stdout, []byte("\n"))+1)
@@ -50,7 +51,7 @@ func (client *Client) ListLocalBranches(ctx context.Context) ([]zw.Candidate, er
 
 	if err := scanner.Err(); err != nil {
 		client.logger.Error("parse local branches: %v", err)
-		return nil, err
+		return nil, fmt.Errorf("scan local branches: %w", err)
 	}
 
 	client.logger.Debug("resolved %d local branch candidates", len(candidates))

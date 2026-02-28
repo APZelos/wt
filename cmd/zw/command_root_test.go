@@ -15,7 +15,7 @@ func Test_RootCommand(t *testing.T) {
 		cmd, err := newRootCommand(nil)
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "root handler is required")
+		assert.ErrorIs(t, err, ErrRootHandlerRequired)
 		assert.Nil(t, cmd)
 	})
 

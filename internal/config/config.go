@@ -52,6 +52,14 @@ type WorktreeLayerConfig struct {
 	Layout *zw.WorktreeLayout `toml:"layout"`
 }
 
+var (
+	ErrInvalidMatchStrategy             = errors.New("invalid match strategy")
+	ErrInvalidWorktreeLayout            = errors.New("invalid worktree layout")
+	ErrUnresolvedRuntimeMatchStrategy   = errors.New("unresolved runtime match strategy")
+	ErrUnsupportedRuntimeMatchStrategy  = errors.New("unsupported runtime match strategy")
+	ErrUnsupportedRuntimeWorktreeLayout = errors.New("unsupported runtime worktree layout")
+)
+
 func ParseMatchStrategy(input string) (MatchStrategy, error) {
 	normalizedInput := strings.ToLower(strings.TrimSpace(input))
 
@@ -59,7 +67,7 @@ func ParseMatchStrategy(input string) (MatchStrategy, error) {
 	case MatchStrategyExact, MatchStrategyHybrid, MatchStrategyFuzzy:
 		return MatchStrategy(normalizedInput), nil
 	default:
-		return "", fmt.Errorf("invalid match strategy %q (supported: exact, hybrid, fuzzy)", input)
+		return "", fmt.Errorf("%w %q (supported: exact, hybrid, fuzzy)", ErrInvalidMatchStrategy, input)
 	}
 }
 
@@ -70,20 +78,20 @@ func ParseWorktreeLayout(input string) (zw.WorktreeLayout, error) {
 	case zw.WorktreeLayoutSibling, zw.WorktreeLayoutSubdir:
 		return zw.WorktreeLayout(normalizedInput), nil
 	default:
-		return "", fmt.Errorf("invalid worktree layout %q (supported: sibling, subdir)", input)
+		return "", fmt.Errorf("%w %q (supported: sibling, subdir)", ErrInvalidWorktreeLayout, input)
 	}
 }
 
 func ValidateRuntimeMatchStrategy(strategy MatchStrategy) error {
 	if strategy == "" {
-		return errors.New("unresolved runtime match strategy")
+		return ErrUnresolvedRuntimeMatchStrategy
 	}
 
 	switch strategy {
 	case MatchStrategyExact, MatchStrategyHybrid, MatchStrategyFuzzy:
 		return nil
 	default:
-		return fmt.Errorf("unsupported runtime match strategy %q", strategy)
+		return fmt.Errorf("%w %q", ErrUnsupportedRuntimeMatchStrategy, strategy)
 	}
 }
 
@@ -96,7 +104,7 @@ func ValidateRuntimeWorktreeLayout(layout zw.WorktreeLayout) error {
 	case zw.WorktreeLayoutSibling, zw.WorktreeLayoutSubdir:
 		return nil
 	default:
-		return fmt.Errorf("unsupported runtime worktree layout %q", layout)
+		return fmt.Errorf("%w %q", ErrUnsupportedRuntimeWorktreeLayout, layout)
 	}
 }
 

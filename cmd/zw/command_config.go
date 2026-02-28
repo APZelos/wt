@@ -8,9 +8,11 @@ import (
 
 type configCommandHandler func(cmd *cobra.Command) error
 
+var ErrConfigHandlerRequired = errors.New("config handler is required")
+
 func newConfigCommand(handle configCommandHandler) (*cobra.Command, error) {
 	if handle == nil {
-		return nil, errors.New("config handler is required")
+		return nil, ErrConfigHandlerRequired
 	}
 
 	return &cobra.Command{

@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/apzelos/zw/internal/command"
@@ -15,7 +16,7 @@ func Test_VersionCommand(t *testing.T) {
 		cmd, err := newVersionCommand(nil)
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "version handler is required")
+		assert.ErrorIs(t, err, ErrVersionHandlerRequired)
 		assert.Nil(t, cmd)
 	})
 
@@ -36,7 +37,11 @@ func Test_VersionCommand(t *testing.T) {
 	t.Run("should map handler output to stdout", func(t *testing.T) {
 		cmd := mustNewVersionCommand(t, func(cmd *cobra.Command) error {
 			_, err := cmd.OutOrStdout().Write([]byte("zw " + command.Version + "\n"))
-			return err
+			if err != nil {
+				return fmt.Errorf("write version output: %w", err)
+			}
+
+			return nil
 		})
 
 		stdout, stderr, err := executeCommand(cmd)

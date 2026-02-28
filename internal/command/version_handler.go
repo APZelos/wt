@@ -8,10 +8,10 @@ import (
 	"github.com/apzelos/zw"
 )
 
-var (
-	// Version is set at build time via ldflags.
-	Version = "dev"
-)
+var ErrVersionHandlerLoggerRequired = errors.New("logger is required")
+
+// Version is set at build time via ldflags.
+var Version = "dev"
 
 type VersionHandler struct {
 	logger zw.Logger
@@ -23,7 +23,7 @@ type VersionHandlerDeps struct {
 
 func NewVersionHandler(deps VersionHandlerDeps) (*VersionHandler, error) {
 	if deps.Logger == nil {
-		return nil, errors.New("logger is required")
+		return nil, ErrVersionHandlerLoggerRequired
 	}
 
 	return &VersionHandler{logger: deps.Logger}, nil
@@ -35,7 +35,7 @@ func (handler *VersionHandler) Handle(writer io.Writer) error {
 	_, err := fmt.Fprintf(writer, "zw %s\n", Version)
 	if err != nil {
 		handler.logger.Error("write version output: %v", err)
-		return err
+		return fmt.Errorf("write version output: %w", err)
 	}
 
 	return nil

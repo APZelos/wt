@@ -18,7 +18,7 @@ func Test_FuzzyMatcher_Match(t *testing.T) {
 		fuzzyMatcher, err := match.NewFuzzyMatcher(match.FuzzyMatcherDeps{})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "logger is required")
+		assert.ErrorIs(t, err, match.ErrFuzzyMatcherLoggerRequired)
 		assert.Nil(t, fuzzyMatcher)
 	})
 

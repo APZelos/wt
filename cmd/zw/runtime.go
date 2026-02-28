@@ -24,6 +24,7 @@ const (
 	matchStrategyFlagName = "match-strategy"
 
 	localConfigFileName = ".zw.toml"
+	localConfigFileMode = 0o600
 
 	globalConfigDirectoryName = "zw"
 	globalConfigFileName      = "config.toml"
@@ -33,17 +34,28 @@ const (
 	homeConfigDirectoryName      = ".config"
 )
 
+var (
+	ErrRuntimeWorktreeLayoutRequired       = errors.New("worktree layout is required")
+	ErrPersistLocalConfigOutsideRepository = errors.New("cannot write local config outside a git repository")
+	ErrUnsupportedRuntimeMatchStrategy     = errors.New("unsupported runtime match strategy")
+	ErrRuntimeContextRequired              = errors.New("context is required")
+)
+
 func NewRuntime() *Runtime {
 	return &Runtime{layers: []config.LayerConfig{config.DefaultLayerConfig()}}
 }
 
-func (rt *Runtime) Config(cmd *cobra.Command) (config.RuntimeConfig, error) {
+func (rt *Runtime) Config(ctx context.Context, cmd *cobra.Command) (config.RuntimeConfig, error) {
+	if ctx == nil {
+		return config.RuntimeConfig{}, ErrRuntimeContextRequired
+	}
+
 	globalLayer, err := globalLayerConfig()
 	if err != nil {
 		return config.RuntimeConfig{}, fmt.Errorf("resolve global config: %w", err)
 	}
 
-	localLayer, err := localLayerConfig()
+	localLayer, err := localLayerConfig(ctx)
 	if err != nil {
 		return config.RuntimeConfig{}, fmt.Errorf("resolve local config: %w", err)
 	}
@@ -61,7 +73,7 @@ func (rt *Runtime) Config(cmd *cobra.Command) (config.RuntimeConfig, error) {
 
 func (rt *Runtime) PersistLocalWorktreeLayout(layout zw.WorktreeLayout) error {
 	if layout == "" {
-		return errors.New("worktree layout is required")
+		return ErrRuntimeWorktreeLayoutRequired
 	}
 
 	err := config.ValidateRuntimeWorktreeLayout(layout)
@@ -76,25 +88,25 @@ func (rt *Runtime) PersistLocalWorktreeLayout(layout zw.WorktreeLayout) error {
 
 	rootResolver, err := newRootResolver()
 	if err != nil {
-		return err
+		return fmt.Errorf("create git root resolver: %w", err)
 	}
 
 	worktreeRoot, err := rootResolver.FindWorktreeRoot(context.Background(), workingDirectory)
 	if errors.Is(err, git.ErrWorktreeRootNotFound) {
-		return errors.New("cannot write local config outside a git repository")
+		return ErrPersistLocalConfigOutsideRepository
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("resolve worktree root from %q: %w", workingDirectory, err)
 	}
 
 	localConfigPath, err := resolvePreferredLocalConfigPath(context.Background(), rootResolver, worktreeRoot)
 	if err != nil {
-		return err
+		return fmt.Errorf("resolve local config path: %w", err)
 	}
 
 	layerConfig, err := readOptionalLayerConfig(localConfigPath)
 	if err != nil {
-		return err
+		return fmt.Errorf("read local config file %q: %w", localConfigPath, err)
 	}
 
 	layerConfig.Worktree.Layout = worktreeLayoutPointer(layout)
@@ -104,7 +116,7 @@ func (rt *Runtime) PersistLocalWorktreeLayout(layout zw.WorktreeLayout) error {
 		return fmt.Errorf("render local config file %q: %w", localConfigPath, err)
 	}
 
-	err = os.WriteFile(localConfigPath, []byte(output), 0o644)
+	err = os.WriteFile(localConfigPath, []byte(output), localConfigFileMode)
 	if err != nil {
 		return fmt.Errorf("write local config file %q: %w", localConfigPath, err)
 	}
@@ -113,7 +125,12 @@ func (rt *Runtime) PersistLocalWorktreeLayout(layout zw.WorktreeLayout) error {
 }
 
 func (rt *Runtime) Logger(cmd *cobra.Command) (zw.Logger, error) {
-	runtimeConfig, err := rt.Config(cmd)
+	runtimeContext := context.Background()
+	if cmd != nil && cmd.Context() != nil {
+		runtimeContext = cmd.Context()
+	}
+
+	runtimeConfig, err := rt.Config(runtimeContext, cmd)
 	if err != nil {
 		return nil, fmt.Errorf("resolve runtime config: %w", err)
 	}
@@ -147,7 +164,7 @@ func buildRuntimeLogger(runtimeConfig config.RuntimeConfig) (zw.Logger, error) {
 func buildRuntimeMatcher(runtimeConfig config.RuntimeConfig, runtimeLogger zw.Logger) (match.Matcher, error) {
 	strategy := runtimeConfig.Match.Strategy
 	if err := config.ValidateRuntimeMatchStrategy(strategy); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("validate runtime match strategy: %w", err)
 	}
 
 	switch strategy {
@@ -187,7 +204,7 @@ func buildRuntimeMatcher(runtimeConfig config.RuntimeConfig, runtimeLogger zw.Lo
 		return hybridMatcher, nil
 	}
 
-	return nil, fmt.Errorf("unsupported runtime match strategy %q", strategy)
+	return nil, fmt.Errorf("%w %q", ErrUnsupportedRuntimeMatchStrategy, strategy)
 }
 
 func globalLayerConfig() (config.LayerConfig, error) {
@@ -213,7 +230,7 @@ func resolveGlobalConfigPath() (string, bool) {
 	return filepath.Join(homeDirectory, homeConfigDirectoryName, globalConfigDirectoryName, globalConfigFileName), true
 }
 
-func localLayerConfig() (config.LayerConfig, error) {
+func localLayerConfig(ctx context.Context) (config.LayerConfig, error) {
 	workingDirectory, err := os.Getwd()
 	if err != nil {
 		return config.LayerConfig{}, fmt.Errorf("resolve working directory: %w", err)
@@ -221,20 +238,20 @@ func localLayerConfig() (config.LayerConfig, error) {
 
 	rootResolver, err := newRootResolver()
 	if err != nil {
-		return config.LayerConfig{}, err
+		return config.LayerConfig{}, fmt.Errorf("create git root resolver: %w", err)
 	}
 
-	worktreeRoot, err := rootResolver.FindWorktreeRoot(context.Background(), workingDirectory)
+	worktreeRoot, err := rootResolver.FindWorktreeRoot(ctx, workingDirectory)
 	if errors.Is(err, git.ErrWorktreeRootNotFound) {
 		return config.LayerConfig{}, nil
 	}
 	if err != nil {
-		return config.LayerConfig{}, err
+		return config.LayerConfig{}, fmt.Errorf("resolve worktree root from %q: %w", workingDirectory, err)
 	}
 
-	localConfigPath, err := resolvePreferredLocalConfigPath(context.Background(), rootResolver, worktreeRoot)
+	localConfigPath, err := resolvePreferredLocalConfigPath(ctx, rootResolver, worktreeRoot)
 	if err != nil {
-		return config.LayerConfig{}, err
+		return config.LayerConfig{}, fmt.Errorf("resolve local config path: %w", err)
 	}
 
 	return readOptionalLayerConfig(localConfigPath)
@@ -269,6 +286,7 @@ func resolvePreferredLocalConfigPath(ctx context.Context, rootResolver *git.Root
 }
 
 func readOptionalLayerConfig(path string) (config.LayerConfig, error) {
+	// #nosec G304 -- config path is resolved by trusted discovery logic.
 	fileContent, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return config.LayerConfig{}, nil
@@ -328,7 +346,7 @@ func pathExists(path string) (bool, error) {
 		return false, nil
 	}
 
-	return false, err
+	return false, fmt.Errorf("stat path %q: %w", path, err)
 }
 
 func boolPointer(value bool) *bool {

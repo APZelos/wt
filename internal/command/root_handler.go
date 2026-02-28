@@ -15,6 +15,22 @@ const (
 	selectWorktreeLayoutTitle          = "Choose layout:"
 )
 
+var (
+	ErrRootCandidateListersRequired  = errors.New("candidate listers are required")
+	ErrRootMatcherRequired           = errors.New("matcher is required")
+	ErrRootPrompterRequired          = errors.New("prompter is required")
+	ErrRootWorktreeCreatorRequired   = errors.New("worktree creator is required")
+	ErrRootLayoutPersisterRequired   = errors.New("worktree layout persister is required")
+	ErrRootQueryRequired             = errors.New("query cannot be empty")
+	ErrRootNoWorktreeMatch           = errors.New("no worktree matches query")
+	ErrRootMultipleWorktreeMatches   = errors.New("multiple worktrees match query")
+	ErrRootUnsupportedCandidateType  = errors.New("unsupported candidate type")
+	ErrRootCreateWorktreeDeclined    = errors.New("worktree creation declined for branch")
+	ErrRootSelectedLayoutRequired    = errors.New("selected worktree layout is required")
+	ErrRootCandidateListerSource     = errors.New("candidate lister for source")
+	ErrRootUnsupportedWorktreeLayout = errors.New("unsupported root handler worktree layout")
+)
+
 type CandidateLister func(ctx context.Context) ([]zw.Candidate, error)
 
 type Matcher interface {
@@ -54,23 +70,23 @@ type RootHandlerDeps struct {
 
 func NewRootHandler(deps RootHandlerDeps) (*RootHandler, error) {
 	if len(deps.CandidateListers) == 0 {
-		return nil, errors.New("candidate listers are required")
+		return nil, ErrRootCandidateListersRequired
 	}
 
 	if deps.Matcher == nil {
-		return nil, errors.New("matcher is required")
+		return nil, ErrRootMatcherRequired
 	}
 
 	if deps.Prompter == nil {
-		return nil, errors.New("prompter is required")
+		return nil, ErrRootPrompterRequired
 	}
 
 	if deps.WorktreeCreator == nil {
-		return nil, errors.New("worktree creator is required")
+		return nil, ErrRootWorktreeCreatorRequired
 	}
 
 	if deps.WorktreeLayoutPersister == nil {
-		return nil, errors.New("worktree layout persister is required")
+		return nil, ErrRootLayoutPersisterRequired
 	}
 
 	if err := validateRootHandlerWorktreeLayout(deps.WorktreeLayout); err != nil {
@@ -90,7 +106,7 @@ func NewRootHandler(deps RootHandlerDeps) (*RootHandler, error) {
 func (handler *RootHandler) Handle(ctx context.Context, queryInput string) (string, error) {
 	query := normalizeRootQueryInput(queryInput)
 	if query == "" {
-		return "", fmt.Errorf("query cannot be empty")
+		return "", ErrRootQueryRequired
 	}
 
 	candidates, err := listCandidates(ctx, handler.candidateListers)
@@ -100,16 +116,16 @@ func (handler *RootHandler) Handle(ctx context.Context, queryInput string) (stri
 
 	matches, err := handler.matcher.Match(ctx, candidates, query)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("match query %q: %w", query, err)
 	}
 
 	if len(matches) == 0 {
-		return "", fmt.Errorf("no worktree matches query %q", query)
+		return "", fmt.Errorf("%w %q", ErrRootNoWorktreeMatch, query)
 	}
 
 	topMatches := topScoredMatches(matches)
 	if len(topMatches) > 1 {
-		return "", fmt.Errorf("multiple worktrees match query %q", query)
+		return "", fmt.Errorf("%w %q", ErrRootMultipleWorktreeMatches, query)
 	}
 
 	topMatch := topMatches[0]
@@ -120,7 +136,7 @@ func (handler *RootHandler) Handle(ctx context.Context, queryInput string) (stri
 	case zw.CandidateTypeLocalBranch, zw.CandidateTypeRemoteBranch:
 		return handler.handleBranchTopMatch(ctx, topMatch)
 	default:
-		return "", fmt.Errorf("unsupported candidate type %q", topMatch.Type)
+		return "", fmt.Errorf("%w %q", ErrRootUnsupportedCandidateType, topMatch.Type)
 	}
 }
 
@@ -134,7 +150,7 @@ func (handler *RootHandler) handleBranchTopMatch(ctx context.Context, branchCand
 	}
 
 	if !shouldCreateWorktree {
-		return "", fmt.Errorf("worktree creation declined for branch %q", branchCandidateDisplay(branchCandidate))
+		return "", fmt.Errorf("%w %q", ErrRootCreateWorktreeDeclined, branchCandidateDisplay(branchCandidate))
 	}
 
 	worktreeLayout, err := handler.resolveWorktreeLayout(ctx)
@@ -152,7 +168,7 @@ func (handler *RootHandler) handleBranchTopMatch(ctx context.Context, branchCand
 
 func (handler *RootHandler) resolveWorktreeLayout(ctx context.Context) (zw.WorktreeLayout, error) {
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return "", fmt.Errorf("resolve worktree layout: %w", err)
 	}
 
 	if handler.resolvedWorktreeLayout != "" {
@@ -174,7 +190,7 @@ func (handler *RootHandler) resolveWorktreeLayout(ctx context.Context) (zw.Workt
 	worktreeLayout := zw.WorktreeLayout(selectedLayoutValue)
 
 	if worktreeLayout == "" {
-		return "", errors.New("selected worktree layout is required")
+		return "", ErrRootSelectedLayoutRequired
 	}
 
 	if err := validateRootHandlerWorktreeLayout(worktreeLayout); err != nil {
@@ -193,7 +209,7 @@ func (handler *RootHandler) resolveWorktreeLayout(ctx context.Context) (zw.Workt
 
 func listCandidates(ctx context.Context, candidateListers []CandidateLister) ([]zw.Candidate, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list candidates: %w", err)
 	}
 
 	blockedCollisionKeys := make(map[string]struct{})
@@ -202,11 +218,11 @@ func listCandidates(ctx context.Context, candidateListers []CandidateLister) ([]
 
 	for candidateListerIndex, candidateLister := range candidateListers {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("list candidates from source #%d: %w", candidateListerIndex+1, err)
 		}
 
 		if candidateLister == nil {
-			return nil, fmt.Errorf("candidate lister for source #%d is nil", candidateListerIndex+1)
+			return nil, fmt.Errorf("%w #%d is nil", ErrRootCandidateListerSource, candidateListerIndex+1)
 		}
 
 		sourceCandidates, err := candidateLister(ctx)
@@ -218,7 +234,7 @@ func listCandidates(ctx context.Context, candidateListers []CandidateLister) ([]
 
 		for _, candidate := range sourceCandidates {
 			if err := ctx.Err(); err != nil {
-				return nil, err
+				return nil, fmt.Errorf("merge candidates from source #%d: %w", candidateListerIndex+1, err)
 			}
 
 			collisionKey := candidate.CollisionKey
@@ -284,7 +300,7 @@ func validateRootHandlerWorktreeLayout(layout zw.WorktreeLayout) error {
 	case "", zw.WorktreeLayoutSibling, zw.WorktreeLayoutSubdir:
 		return nil
 	default:
-		return fmt.Errorf("unsupported root handler worktree layout %q", layout)
+		return fmt.Errorf("%w %q", ErrRootUnsupportedWorktreeLayout, layout)
 	}
 }
 

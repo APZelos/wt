@@ -22,6 +22,12 @@ type HybridMatcherDeps struct {
 	Logger   zw.Logger
 }
 
+var (
+	ErrHybridMatcherLoggerRequired = errors.New("logger is required")
+	ErrHybridMatchersRequired      = errors.New("at least one matcher is required")
+	ErrHybridMatcherIndexRequired  = errors.New("is required")
+)
+
 func NewHybridMatcher(deps HybridMatcherDeps) (*HybridMatcher, error) {
 	matcher := &HybridMatcher{
 		matchers: append([]Matcher(nil), deps.Matchers...),
@@ -40,7 +46,7 @@ func (matcher *HybridMatcher) Match(ctx context.Context, candidates []zw.Candida
 	}
 
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("hybrid match canceled before search: %w", err)
 	}
 
 	if query == "" {
@@ -50,12 +56,12 @@ func (matcher *HybridMatcher) Match(ctx context.Context, candidates []zw.Candida
 
 	for matcherIndex, candidateMatcher := range matcher.matchers {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("hybrid match canceled before matcher #%d: %w", matcherIndex+1, err)
 		}
 
 		matches, err := candidateMatcher.Match(ctx, candidates, query)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("run matcher #%d: %w", matcherIndex+1, err)
 		}
 
 		if len(matches) == 0 {
@@ -73,16 +79,16 @@ func (matcher *HybridMatcher) Match(ctx context.Context, candidates []zw.Candida
 
 func (matcher *HybridMatcher) validate() error {
 	if matcher == nil || matcher.logger == nil {
-		return errors.New("logger is required")
+		return ErrHybridMatcherLoggerRequired
 	}
 
 	if len(matcher.matchers) == 0 {
-		return errors.New("at least one matcher is required")
+		return ErrHybridMatchersRequired
 	}
 
 	for matcherIndex, candidateMatcher := range matcher.matchers {
 		if candidateMatcher == nil {
-			return fmt.Errorf("matcher at index %d is required", matcherIndex)
+			return fmt.Errorf("matcher at index %d %w", matcherIndex, ErrHybridMatcherIndexRequired)
 		}
 	}
 

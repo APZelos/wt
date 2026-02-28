@@ -16,9 +16,14 @@ type ConfirmPrompt struct {
 	DefaultYes bool
 }
 
+var (
+	ErrUnexpectedConfirmPromptResult = errors.New("unexpected confirm prompt result")
+	ErrConfirmPromptMessageRequired  = errors.New("confirm prompt message is required")
+)
+
 func (prompter *Prompter) Confirm(ctx context.Context, promptInput ConfirmPrompt) (bool, error) {
 	if err := ctx.Err(); err != nil {
-		return false, err
+		return false, fmt.Errorf("confirm prompt canceled before start: %w", err)
 	}
 
 	if !hasInteractivePromptIO(prompter.input, prompter.output) {
@@ -57,7 +62,7 @@ func (prompter *Prompter) Confirm(ctx context.Context, promptInput ConfirmPrompt
 
 	resolvedModel, ok := result.(*confirmPromptModel)
 	if !ok {
-		return false, errors.New("unexpected confirm prompt result")
+		return false, ErrUnexpectedConfirmPromptResult
 	}
 
 	if resolvedModel.cancelled {
@@ -122,7 +127,7 @@ func (model *confirmPromptModel) View() string {
 func resolveConfirmPrompt(promptInput ConfirmPrompt) (ConfirmPrompt, error) {
 	promptInput.Message = strings.TrimSpace(promptInput.Message)
 	if promptInput.Message == "" {
-		return ConfirmPrompt{}, errors.New("confirm prompt message is required")
+		return ConfirmPrompt{}, ErrConfirmPromptMessageRequired
 	}
 
 	return promptInput, nil

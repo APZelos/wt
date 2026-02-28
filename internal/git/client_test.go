@@ -14,7 +14,7 @@ func Test_New(t *testing.T) {
 		client, err := git.New(git.Deps{})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "runner is required")
+		assert.ErrorIs(t, err, git.ErrClientRunnerRequired)
 		assert.Nil(t, client)
 	})
 
@@ -22,7 +22,7 @@ func Test_New(t *testing.T) {
 		client, err := git.New(git.Deps{Runner: &MockRunner{}})
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "logger is required")
+		assert.ErrorIs(t, err, git.ErrClientLoggerRequired)
 		assert.Nil(t, client)
 	})
 

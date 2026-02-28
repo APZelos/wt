@@ -3,6 +3,7 @@ package match
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sort"
 
 	"github.com/apzelos/zw"
@@ -16,6 +17,8 @@ type FuzzyMatcher struct {
 type FuzzyMatcherDeps struct {
 	Logger zw.Logger
 }
+
+var ErrFuzzyMatcherLoggerRequired = errors.New("logger is required")
 
 func NewFuzzyMatcher(deps FuzzyMatcherDeps) (*FuzzyMatcher, error) {
 	matcher := &FuzzyMatcher{logger: deps.Logger}
@@ -32,7 +35,7 @@ func (matcher *FuzzyMatcher) Match(ctx context.Context, candidates []zw.Candidat
 	}
 
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("fuzzy match canceled before search: %w", err)
 	}
 
 	if query == "" {
@@ -44,12 +47,12 @@ func (matcher *FuzzyMatcher) Match(ctx context.Context, candidates []zw.Candidat
 
 	for candidateIndex, candidate := range candidates {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("fuzzy match canceled while scanning candidates: %w", err)
 		}
 
 		candidateScore, matchedCandidate, err := bestCandidateScore(ctx, candidate, query)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("calculate fuzzy score for candidate %q: %w", candidate.Display, err)
 		}
 		if !matchedCandidate {
 			continue
@@ -81,7 +84,7 @@ func (matcher *FuzzyMatcher) Match(ctx context.Context, candidates []zw.Candidat
 	})
 
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("fuzzy match canceled before sorting results: %w", err)
 	}
 
 	matches := make([]zw.Candidate, len(scoredCandidates))
@@ -96,7 +99,7 @@ func (matcher *FuzzyMatcher) Match(ctx context.Context, candidates []zw.Candidat
 
 func (matcher *FuzzyMatcher) validate() error {
 	if matcher == nil || matcher.logger == nil {
-		return errors.New("logger is required")
+		return ErrFuzzyMatcherLoggerRequired
 	}
 
 	return nil
@@ -114,7 +117,7 @@ func bestCandidateScore(ctx context.Context, candidate zw.Candidate, query strin
 
 	for _, term := range candidate.Terms {
 		if err := ctx.Err(); err != nil {
-			return 0, false, err
+			return 0, false, fmt.Errorf("fuzzy score canceled while scanning terms: %w", err)
 		}
 
 		termMatches := fuzzy.FindNoSort(query, []string{term.Value})

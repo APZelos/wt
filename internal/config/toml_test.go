@@ -61,6 +61,7 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		_, err := config.ParseLayerConfigTOML([]byte("[match]\nstrategy = \"unknown\"\n"))
 
 		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidMatchStrategy)
 		assert.ErrorContains(t, err, "invalid match strategy")
 		assert.ErrorContains(t, err, "supported: exact, hybrid, fuzzy")
 	})
@@ -69,6 +70,7 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		_, err := config.ParseLayerConfigTOML([]byte("[worktree]\nlayout = \"unknown\"\n"))
 
 		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeLayout)
 		assert.ErrorContains(t, err, "invalid worktree layout")
 		assert.ErrorContains(t, err, "supported: sibling, subdir")
 	})

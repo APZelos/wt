@@ -11,9 +11,15 @@ import (
 
 type initCommandHandler func(cmd *cobra.Command, shellInput string) error
 
+var (
+	ErrInitHandlerRequired       = errors.New("init handler is required")
+	ErrInitShellArgumentRequired = errors.New("missing shell argument")
+	ErrInitTooManyArguments      = errors.New("accepts 1 arg(s)")
+)
+
 func newInitCommand(handle initCommandHandler) (*cobra.Command, error) {
 	if handle == nil {
-		return nil, errors.New("init handler is required")
+		return nil, ErrInitHandlerRequired
 	}
 
 	return &cobra.Command{
@@ -43,11 +49,11 @@ cd "$(zw <query>)"`),
 
 func validateInitArgs(_ *cobra.Command, args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("missing shell argument (supported: %s)", shell.ShellZsh)
+		return fmt.Errorf("%w (supported: %s)", ErrInitShellArgumentRequired, shell.ShellZsh)
 	}
 
 	if len(args) > 1 {
-		return fmt.Errorf("accepts 1 arg(s), received %d", len(args))
+		return fmt.Errorf("%w, received %d", ErrInitTooManyArguments, len(args))
 	}
 
 	return nil

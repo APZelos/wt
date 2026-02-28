@@ -3,6 +3,7 @@ package git
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 )
@@ -39,10 +40,11 @@ func (runner *ExecRunner) Run(ctx context.Context, args ...string) ([]byte, []by
 			return stdout.Bytes(), stderr.Bytes(), fmt.Errorf("git %v: %w", args, ctxerr)
 		}
 
-		if exiterr, ok := err.(*exec.ExitError); ok {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
 			cmderr := CommandError{
 				Args:     args,
-				ExitCode: exiterr.ExitCode(),
+				ExitCode: exitErr.ExitCode(),
 				Stderr:   stderr.Bytes(),
 				Err:      err,
 			}

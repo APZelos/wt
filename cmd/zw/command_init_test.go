@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -14,7 +15,7 @@ func Test_InitCommand(t *testing.T) {
 		cmd, err := newInitCommand(nil)
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "init handler is required")
+		assert.ErrorIs(t, err, ErrInitHandlerRequired)
 		assert.Nil(t, cmd)
 	})
 
@@ -35,7 +36,11 @@ func Test_InitCommand(t *testing.T) {
 	t.Run("should map handler output to stdout for valid shell argument", func(t *testing.T) {
 		cmd := mustNewInitCommand(t, func(cmd *cobra.Command, _ string) error {
 			_, err := cmd.OutOrStdout().Write([]byte("zw() {\n  command zw \"$@\"\n}\n"))
-			return err
+			if err != nil {
+				return fmt.Errorf("write init output: %w", err)
+			}
+
+			return nil
 		})
 
 		stdout, stderr, err := executeCommand(cmd, "zsh")
@@ -70,7 +75,7 @@ func Test_InitCommand(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd)
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "missing shell argument")
+		assert.ErrorIs(t, err, ErrInitShellArgumentRequired)
 		assert.ErrorContains(t, err, "supported: zsh")
 		assert.Empty(t, stdout)
 		assert.Empty(t, stderr)
@@ -87,7 +92,7 @@ func Test_InitCommand(t *testing.T) {
 		stdout, stderr, err := executeCommand(cmd, "zsh", "extra")
 
 		require.Error(t, err)
-		assert.ErrorContains(t, err, "accepts 1 arg(s)")
+		assert.ErrorIs(t, err, ErrInitTooManyArguments)
 		assert.ErrorContains(t, err, "received 2")
 		assert.Empty(t, stdout)
 		assert.Empty(t, stderr)
