@@ -11,7 +11,7 @@ import (
 
 func Test_ParseLayerConfigTOML(t *testing.T) {
 	t.Run("should decode known TOML fields into a layer config", func(t *testing.T) {
-		layerConfig, err := config.ParseLayerConfigTOML([]byte("[debug]\nenabled = true\n\n[match]\nstrategy = \"fuzzy\"\n\n[worktree]\nlayout = \"sibling\"\n"))
+		layerConfig, err := config.ParseLayerConfigTOML([]byte("[debug]\nenabled = true\n\n[match]\nstrategy = \"fuzzy\"\n\n[worktree]\nlayout = \"sibling\"\nsibling_format = \"${REPO}-${WORKTREE}\"\n"))
 
 		require.NoError(t, err)
 		if assert.NotNil(t, layerConfig.Debug.Enabled) {
@@ -22,6 +22,9 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		}
 		if assert.NotNil(t, layerConfig.Worktree.Layout) {
 			assert.Equal(t, wt.WorktreeLayoutSibling, *layerConfig.Worktree.Layout)
+		}
+		if assert.NotNil(t, layerConfig.Worktree.SiblingFormat) {
+			assert.Equal(t, "${REPO}-${WORKTREE}", *layerConfig.Worktree.SiblingFormat)
 		}
 	})
 
@@ -40,6 +43,15 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		require.NoError(t, err)
 		if assert.NotNil(t, layerConfig.Worktree.Layout) {
 			assert.Equal(t, wt.WorktreeLayoutSubdir, *layerConfig.Worktree.Layout)
+		}
+	})
+
+	t.Run("should normalize worktree sibling format values", func(t *testing.T) {
+		layerConfig, err := config.ParseLayerConfigTOML([]byte("[worktree]\nsibling_format = \"  wt-${WORKTREE}-from-${REPO}  \"\n"))
+
+		require.NoError(t, err)
+		if assert.NotNil(t, layerConfig.Worktree.SiblingFormat) {
+			assert.Equal(t, "wt-${WORKTREE}-from-${REPO}", *layerConfig.Worktree.SiblingFormat)
 		}
 	})
 
@@ -75,6 +87,28 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		assert.ErrorContains(t, err, "supported: sibling, subdir")
 	})
 
+	t.Run("should return error when worktree sibling format has unsupported variable", func(t *testing.T) {
+		_, err := config.ParseLayerConfigTOML([]byte("[worktree]\nsibling_format = \"${FOO}-${WORKTREE}\"\n"))
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrUnsupportedSiblingFormatVariable)
+		assert.ErrorContains(t, err, "supported: REPO, WORKTREE")
+	})
+
+	t.Run("should return error when worktree sibling format omits WORKTREE variable", func(t *testing.T) {
+		_, err := config.ParseLayerConfigTOML([]byte("[worktree]\nsibling_format = \"${REPO}-preview\"\n"))
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrSiblingFormatWorktreeVariableMissing)
+	})
+
+	t.Run("should return error when worktree sibling format placeholder syntax is malformed", func(t *testing.T) {
+		_, err := config.ParseLayerConfigTOML([]byte("[worktree]\nsibling_format = \"${REPO-${WORKTREE}\"\n"))
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSiblingFormat)
+	})
+
 	t.Run("should return unset values when TOML is empty", func(t *testing.T) {
 		layerConfig, err := config.ParseLayerConfigTOML([]byte{})
 
@@ -82,5 +116,6 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		assert.Nil(t, layerConfig.Debug.Enabled)
 		assert.Nil(t, layerConfig.Match.Strategy)
 		assert.Nil(t, layerConfig.Worktree.Layout)
+		assert.Nil(t, layerConfig.Worktree.SiblingFormat)
 	})
 }

@@ -11,7 +11,7 @@ import (
 
 func Test_New(t *testing.T) {
 	t.Run("should return constructor error when runner dependency is missing", func(t *testing.T) {
-		client, err := git.New(git.Deps{})
+		client, err := git.New(git.Deps{}, git.Options{})
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, git.ErrClientRunnerRequired)
@@ -19,7 +19,7 @@ func Test_New(t *testing.T) {
 	})
 
 	t.Run("should return constructor error when logger dependency is missing", func(t *testing.T) {
-		client, err := git.New(git.Deps{Runner: &MockRunner{}})
+		client, err := git.New(git.Deps{Runner: &MockRunner{}}, git.Options{})
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, git.ErrClientLoggerRequired)
@@ -27,7 +27,17 @@ func Test_New(t *testing.T) {
 	})
 
 	t.Run("should create client when runner and logger dependencies are provided", func(t *testing.T) {
-		client, err := git.New(git.Deps{Runner: &MockRunner{}, Logger: logger.NewNoop()})
+		client, err := git.New(git.Deps{Runner: &MockRunner{}, Logger: logger.NewNoop()}, git.Options{})
+
+		require.NoError(t, err)
+		assert.NotNil(t, client)
+	})
+
+	t.Run("should create client when sibling format option is provided", func(t *testing.T) {
+		client, err := git.New(
+			git.Deps{Runner: &MockRunner{}, Logger: logger.NewNoop()},
+			git.Options{SiblingFormat: " ${REPO}-${WORKTREE} "},
+		)
 
 		require.NoError(t, err)
 		assert.NotNil(t, client)

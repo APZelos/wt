@@ -19,15 +19,24 @@ func Test_RenderLayerConfigTOML(t *testing.T) {
 		assert.Equal(t, "[worktree]\nlayout = 'sibling'\n", output)
 	})
 
+	t.Run("should render only worktree section when sibling format is configured", func(t *testing.T) {
+		output, err := config.RenderLayerConfigTOML(config.LayerConfig{
+			Worktree: config.WorktreeLayerConfig{SiblingFormat: stringPointer("${REPO}-${WORKTREE}")},
+		})
+
+		require.NoError(t, err)
+		assert.Equal(t, "[worktree]\nsibling_format = '${REPO}-${WORKTREE}'\n", output)
+	})
+
 	t.Run("should render all configured sections and preserve configured values", func(t *testing.T) {
 		output, err := config.RenderLayerConfigTOML(config.LayerConfig{
 			Debug:    config.DebugLayerConfig{Enabled: boolPointer(true)},
 			Match:    config.MatchLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyFuzzy)},
-			Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(wt.WorktreeLayoutSubdir)},
+			Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(wt.WorktreeLayoutSubdir), SiblingFormat: stringPointer("wt-${WORKTREE}-from-${REPO}")},
 		})
 
 		require.NoError(t, err)
-		assert.Equal(t, "[debug]\nenabled = true\n\n[match]\nstrategy = 'fuzzy'\n\n[worktree]\nlayout = 'subdir'\n", output)
+		assert.Equal(t, "[debug]\nenabled = true\n\n[match]\nstrategy = 'fuzzy'\n\n[worktree]\nlayout = 'subdir'\nsibling_format = 'wt-${WORKTREE}-from-${REPO}'\n", output)
 	})
 
 	t.Run("should return error when worktree layout value is invalid", func(t *testing.T) {
@@ -45,7 +54,7 @@ func Test_RenderLayerConfigTOML(t *testing.T) {
 		layerConfig := config.LayerConfig{
 			Debug:    config.DebugLayerConfig{Enabled: boolPointer(false)},
 			Match:    config.MatchLayerConfig{Strategy: matchStrategyPointer(config.MatchStrategyExact)},
-			Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(wt.WorktreeLayoutSibling)},
+			Worktree: config.WorktreeLayerConfig{Layout: worktreeLayoutPointer(wt.WorktreeLayoutSibling), SiblingFormat: stringPointer("${REPO}-${WORKTREE}")},
 		}
 
 		firstOutput, firstErr := config.RenderLayerConfigTOML(layerConfig)

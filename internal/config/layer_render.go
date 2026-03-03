@@ -24,8 +24,18 @@ func RenderLayerConfigTOML(layerConfig LayerConfig) (string, error) {
 		publicConfig.Match = &matchLayerConfigPublicView{Strategy: *normalizedLayerConfig.Match.Strategy}
 	}
 
-	if normalizedLayerConfig.Worktree.Layout != nil {
-		publicConfig.Worktree = &worktreeLayerConfigPublicView{Layout: *normalizedLayerConfig.Worktree.Layout}
+	if normalizedLayerConfig.Worktree.Layout != nil || normalizedLayerConfig.Worktree.SiblingFormat != nil {
+		worktreePublicConfig := &worktreeLayerConfigPublicView{}
+
+		if normalizedLayerConfig.Worktree.Layout != nil {
+			worktreePublicConfig.Layout = *normalizedLayerConfig.Worktree.Layout
+		}
+
+		if normalizedLayerConfig.Worktree.SiblingFormat != nil {
+			worktreePublicConfig.SiblingFormat = *normalizedLayerConfig.Worktree.SiblingFormat
+		}
+
+		publicConfig.Worktree = worktreePublicConfig
 	}
 
 	var output bytes.Buffer
@@ -54,5 +64,6 @@ type matchLayerConfigPublicView struct {
 }
 
 type worktreeLayerConfigPublicView struct {
-	Layout wt.WorktreeLayout `toml:"layout"`
+	Layout        wt.WorktreeLayout `toml:"layout,omitempty"`
+	SiblingFormat string            `toml:"sibling_format,omitempty"`
 }

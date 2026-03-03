@@ -60,6 +60,20 @@ func Test_ConfigHandler(t *testing.T) {
 		assert.Equal(t, "[debug]\nenabled = true\n\n[match]\nstrategy = 'fuzzy'\n\n[worktree]\nlayout = 'subdir'\n", output.String())
 	})
 
+	t.Run("should include worktree sibling format in output when runtime sibling format is resolved", func(t *testing.T) {
+		handler := mustNewConfigHandler(t, command.ConfigHandlerDeps{Logger: logger.NewNoop()})
+
+		var output bytes.Buffer
+		err := handler.Handle(&output, config.RuntimeConfig{
+			Debug:    config.DebugConfig{Enabled: true},
+			Match:    config.MatchConfig{Strategy: config.MatchStrategyFuzzy},
+			Worktree: config.WorktreeConfig{SiblingFormat: "${REPO}-${WORKTREE}"},
+		})
+
+		require.NoError(t, err)
+		assert.Equal(t, "[debug]\nenabled = true\n\n[match]\nstrategy = 'fuzzy'\n\n[worktree]\nsibling_format = '${REPO}-${WORKTREE}'\n", output.String())
+	})
+
 	t.Run("should return output write error when writer fails", func(t *testing.T) {
 		handler := mustNewConfigHandler(t, command.ConfigHandlerDeps{Logger: logger.NewNoop()})
 		runtimeConfig := config.MergeLayerConfigs(config.DefaultLayerConfig())

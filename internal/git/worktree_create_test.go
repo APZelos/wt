@@ -18,12 +18,54 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 		runner := new(MockRunner)
 		workspaceDirectory := filepath.Join(string(filepath.Separator), "Users", "me", "console")
 		currentWorktreeRoot := filepath.Join(workspaceDirectory, "review")
-		expectedWorktreePath := filepath.Join(workspaceDirectory, "feature", "login")
+		expectedWorktreePath := filepath.Join(workspaceDirectory, "main-feature", "login")
 
 		expectPrimaryWorktreeRootResolution(runner, currentWorktreeRoot, filepath.Join("..", "main", ".git"))
 		runner.On("Run", mock.Anything, []string{"worktree", "add", expectedWorktreePath, "feature/login"}).Return("", "", nil).Once()
 
 		gitClient := mustNewGitClient(t, runner)
+
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:   wt.CandidateTypeLocalBranch,
+			Target: "feature/login",
+		}, wt.WorktreeLayoutSibling)
+
+		require.NoError(t, err)
+		assert.Equal(t, expectedWorktreePath, worktreePath)
+		runner.AssertExpectations(t)
+	})
+
+	t.Run("should use default sibling format when sibling format option is empty", func(t *testing.T) {
+		runner := new(MockRunner)
+		workspaceDirectory := filepath.Join(string(filepath.Separator), "Users", "me", "console")
+		currentWorktreeRoot := filepath.Join(workspaceDirectory, "review")
+		expectedWorktreePath := filepath.Join(workspaceDirectory, "main-release", "2026-02")
+
+		expectPrimaryWorktreeRootResolution(runner, currentWorktreeRoot, filepath.Join("..", "main", ".git"))
+		runner.On("Run", mock.Anything, []string{"worktree", "add", expectedWorktreePath, "release/2026-02"}).Return("", "", nil).Once()
+
+		gitClient := mustNewGitClientWithOptions(t, runner, git.Options{SiblingFormat: "   "})
+
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:   wt.CandidateTypeLocalBranch,
+			Target: "release/2026-02",
+		}, wt.WorktreeLayoutSibling)
+
+		require.NoError(t, err)
+		assert.Equal(t, expectedWorktreePath, worktreePath)
+		runner.AssertExpectations(t)
+	})
+
+	t.Run("should apply custom sibling format when creating sibling worktree", func(t *testing.T) {
+		runner := new(MockRunner)
+		workspaceDirectory := filepath.Join(string(filepath.Separator), "Users", "me", "console")
+		currentWorktreeRoot := filepath.Join(workspaceDirectory, "review")
+		expectedWorktreePath := filepath.Join(workspaceDirectory, "wt-feature", "login-from-main")
+
+		expectPrimaryWorktreeRootResolution(runner, currentWorktreeRoot, filepath.Join("..", "main", ".git"))
+		runner.On("Run", mock.Anything, []string{"worktree", "add", expectedWorktreePath, "feature/login"}).Return("", "", nil).Once()
+
+		gitClient := mustNewGitClientWithOptions(t, runner, git.Options{SiblingFormat: "wt-${WORKTREE}-from-${REPO}"})
 
 		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
 			Type:   wt.CandidateTypeLocalBranch,
@@ -55,21 +97,21 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 		runner.AssertExpectations(t)
 	})
 
-	t.Run("should create remote branch worktree with tracking branch arguments", func(t *testing.T) {
+	t.Run("should create remote branch worktree with tracking branch arguments and collision-key naming", func(t *testing.T) {
 		runner := new(MockRunner)
 		workspaceDirectory := filepath.Join(string(filepath.Separator), "Users", "me", "console")
 		currentWorktreeRoot := filepath.Join(workspaceDirectory, "review")
-		expectedWorktreePath := filepath.Join(workspaceDirectory, "feature", "login")
+		expectedWorktreePath := filepath.Join(workspaceDirectory, "main-feature", "login-candidate")
 
 		expectPrimaryWorktreeRootResolution(runner, currentWorktreeRoot, filepath.Join("..", "main", ".git"))
-		runner.On("Run", mock.Anything, []string{"worktree", "add", "--track", "-b", "feature/login", expectedWorktreePath, "origin/feature/login"}).Return("", "", nil).Once()
+		runner.On("Run", mock.Anything, []string{"worktree", "add", "--track", "-b", "feature/login-candidate", expectedWorktreePath, "origin/feature/login"}).Return("", "", nil).Once()
 
 		gitClient := mustNewGitClient(t, runner)
 
 		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
 			Type:         wt.CandidateTypeRemoteBranch,
 			Target:       "origin/feature/login",
-			CollisionKey: "feature/login",
+			CollisionKey: "feature/login-candidate",
 		}, wt.WorktreeLayoutSibling)
 
 		require.NoError(t, err)
@@ -95,7 +137,7 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 		runner := new(MockRunner)
 		workspaceDirectory := filepath.Join(string(filepath.Separator), "Users", "me", "console")
 		primaryWorktreeRoot := filepath.Join(workspaceDirectory, "main")
-		expectedWorktreePath := filepath.Join(workspaceDirectory, "feature", "login")
+		expectedWorktreePath := filepath.Join(workspaceDirectory, "main-feature", "login")
 		commandErr := errors.New("git worktree add failed")
 
 		expectPrimaryWorktreeRootResolution(runner, primaryWorktreeRoot, ".git")
@@ -223,7 +265,16 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 func mustNewGitClient(t *testing.T, runner *MockRunner) *git.Client {
 	t.Helper()
 
-	gitClient, err := git.New(git.Deps{Runner: runner, Logger: logger.NewNoop()})
+	gitClient, err := git.New(git.Deps{Runner: runner, Logger: logger.NewNoop()}, git.Options{})
+	require.NoError(t, err)
+
+	return gitClient
+}
+
+func mustNewGitClientWithOptions(t *testing.T, runner *MockRunner, options git.Options) *git.Client {
+	t.Helper()
+
+	gitClient, err := git.New(git.Deps{Runner: runner, Logger: logger.NewNoop()}, options)
 	require.NoError(t, err)
 
 	return gitClient

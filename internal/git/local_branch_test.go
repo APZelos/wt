@@ -105,7 +105,7 @@ refs/heads/
 			runner := new(MockRunner)
 			runner.On("Run", mock.Anything, []string{"for-each-ref", "--format=%(refname)", "refs/heads"}).Return(testCase.stdout, "", nil)
 
-			gitClient, err := git.New(git.Deps{Runner: runner, Logger: logger.NewNoop()})
+			gitClient, err := git.New(git.Deps{Runner: runner, Logger: logger.NewNoop()}, git.Options{})
 			require.NoError(t, err)
 
 			got, err := gitClient.ListLocalBranches(t.Context())
@@ -121,7 +121,7 @@ refs/heads/
 		runner := new(MockRunner)
 		runner.On("Run", mock.Anything, []string{"for-each-ref", "--format=%(refname)", "refs/heads"}).Return("", "", runErr)
 
-		gitClient, err := git.New(git.Deps{Runner: runner, Logger: logger.NewNoop()})
+		gitClient, err := git.New(git.Deps{Runner: runner, Logger: logger.NewNoop()}, git.Options{})
 		require.NoError(t, err)
 
 		got, err := gitClient.ListLocalBranches(t.Context())

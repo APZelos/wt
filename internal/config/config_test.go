@@ -31,6 +31,12 @@ func Test_DefaultLayerConfig(t *testing.T) {
 
 		assert.Nil(t, layerConfig.Worktree.Layout)
 	})
+
+	t.Run("should keep worktree sibling format unresolved by default", func(t *testing.T) {
+		layerConfig := config.DefaultLayerConfig()
+
+		assert.Nil(t, layerConfig.Worktree.SiblingFormat)
+	})
 }
 
 func Test_MergeLayerConfigs(t *testing.T) {
@@ -109,6 +115,34 @@ func Test_MergeLayerConfigs(t *testing.T) {
 		)
 
 		assert.Equal(t, wt.WorktreeLayoutSubdir, runtimeConfig.Worktree.Layout)
+	})
+
+	t.Run("should not synthesize worktree sibling format when no layer sets it", func(t *testing.T) {
+		runtimeConfig := config.MergeLayerConfigs(
+			config.LayerConfig{},
+			config.LayerConfig{},
+		)
+
+		assert.Empty(t, runtimeConfig.Worktree.SiblingFormat)
+	})
+
+	t.Run("should keep lower-priority worktree sibling format when higher-priority layer does not set it", func(t *testing.T) {
+		runtimeConfig := config.MergeLayerConfigs(
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{SiblingFormat: stringPointer("${REPO}-${WORKTREE}")}},
+			config.LayerConfig{},
+		)
+
+		assert.Equal(t, "${REPO}-${WORKTREE}", runtimeConfig.Worktree.SiblingFormat)
+	})
+
+	t.Run("should apply last non-nil worktree sibling format across layers", func(t *testing.T) {
+		runtimeConfig := config.MergeLayerConfigs(
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{SiblingFormat: stringPointer("global-${WORKTREE}")}},
+			config.LayerConfig{},
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{SiblingFormat: stringPointer("local-${WORKTREE}-from-${REPO}")}},
+		)
+
+		assert.Equal(t, "local-${WORKTREE}-from-${REPO}", runtimeConfig.Worktree.SiblingFormat)
 	})
 }
 
@@ -205,6 +239,51 @@ func Test_ParseWorktreeLayout(t *testing.T) {
 	})
 }
 
+func Test_ParseWorktreeSiblingFormat(t *testing.T) {
+	t.Run("should parse sibling format with supported placeholders", func(t *testing.T) {
+		format, err := config.ParseWorktreeSiblingFormat("${REPO}-${WORKTREE}")
+
+		assert.NoError(t, err)
+		assert.Equal(t, "${REPO}-${WORKTREE}", format)
+	})
+
+	t.Run("should normalize sibling format input by trimming surrounding whitespace", func(t *testing.T) {
+		format, err := config.ParseWorktreeSiblingFormat("  wt-${WORKTREE}-from-${REPO}  ")
+
+		assert.NoError(t, err)
+		assert.Equal(t, "wt-${WORKTREE}-from-${REPO}", format)
+	})
+
+	t.Run("should return error when sibling format contains unsupported variable", func(t *testing.T) {
+		_, err := config.ParseWorktreeSiblingFormat("${REPO}-${FOO}-${WORKTREE}")
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrUnsupportedSiblingFormatVariable)
+		assert.ErrorContains(t, err, "supported: REPO, WORKTREE")
+	})
+
+	t.Run("should return error when sibling format omits WORKTREE variable", func(t *testing.T) {
+		_, err := config.ParseWorktreeSiblingFormat("${REPO}-preview")
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrSiblingFormatWorktreeVariableMissing)
+	})
+
+	t.Run("should return error when sibling format is empty", func(t *testing.T) {
+		_, err := config.ParseWorktreeSiblingFormat("   ")
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSiblingFormat)
+	})
+
+	t.Run("should return error when sibling format placeholder syntax is malformed", func(t *testing.T) {
+		_, err := config.ParseWorktreeSiblingFormat("${REPO-${WORKTREE}")
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSiblingFormat)
+	})
+}
+
 func boolPointer(value bool) *bool {
 	return &value
 }
@@ -214,5 +293,9 @@ func matchStrategyPointer(value config.MatchStrategy) *config.MatchStrategy {
 }
 
 func worktreeLayoutPointer(value wt.WorktreeLayout) *wt.WorktreeLayout {
+	return &value
+}
+
+func stringPointer(value string) *string {
 	return &value
 }

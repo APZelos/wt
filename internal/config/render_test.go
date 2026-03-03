@@ -53,13 +53,26 @@ func Test_RenderRuntimeConfigTOML(t *testing.T) {
 		runtimeConfig := config.RuntimeConfig{
 			Debug:    config.DebugConfig{Enabled: true},
 			Match:    config.MatchConfig{Strategy: config.MatchStrategyExact},
-			Worktree: config.WorktreeConfig{Layout: wt.WorktreeLayoutSibling},
+			Worktree: config.WorktreeConfig{Layout: wt.WorktreeLayoutSibling, SiblingFormat: "${REPO}-${WORKTREE}"},
 		}
 
 		output, err := config.RenderRuntimeConfigTOML(runtimeConfig)
 
 		require.NoError(t, err)
-		assert.Equal(t, "[debug]\nenabled = true\n\n[match]\nstrategy = 'exact'\n\n[worktree]\nlayout = 'sibling'\n", output)
+		assert.Equal(t, "[debug]\nenabled = true\n\n[match]\nstrategy = 'exact'\n\n[worktree]\nlayout = 'sibling'\nsibling_format = '${REPO}-${WORKTREE}'\n", output)
+	})
+
+	t.Run("should render worktree section when runtime sibling format is configured", func(t *testing.T) {
+		runtimeConfig := config.RuntimeConfig{
+			Debug:    config.DebugConfig{Enabled: true},
+			Match:    config.MatchConfig{Strategy: config.MatchStrategyExact},
+			Worktree: config.WorktreeConfig{SiblingFormat: "wt-${WORKTREE}-from-${REPO}"},
+		}
+
+		output, err := config.RenderRuntimeConfigTOML(runtimeConfig)
+
+		require.NoError(t, err)
+		assert.Equal(t, "[debug]\nenabled = true\n\n[match]\nstrategy = 'exact'\n\n[worktree]\nsibling_format = 'wt-${WORKTREE}-from-${REPO}'\n", output)
 	})
 
 	t.Run("should return error when runtime worktree layout is unsupported", func(t *testing.T) {
@@ -76,8 +89,9 @@ func Test_RenderRuntimeConfigTOML(t *testing.T) {
 
 	t.Run("should return deterministic output across calls", func(t *testing.T) {
 		runtimeConfig := config.RuntimeConfig{
-			Debug: config.DebugConfig{Enabled: true},
-			Match: config.MatchConfig{Strategy: config.MatchStrategyExact},
+			Debug:    config.DebugConfig{Enabled: true},
+			Match:    config.MatchConfig{Strategy: config.MatchStrategyExact},
+			Worktree: config.WorktreeConfig{Layout: wt.WorktreeLayoutSibling, SiblingFormat: "${REPO}-${WORKTREE}"},
 		}
 
 		firstOutput, firstErr := config.RenderRuntimeConfigTOML(runtimeConfig)

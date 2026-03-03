@@ -12,6 +12,7 @@ import (
 
 const (
 	worktreeLayoutSubdirectoryDir = ".worktrees"
+	defaultSiblingWorktreeFormat  = "${REPO}-${WORKTREE}"
 )
 
 var (
@@ -24,6 +25,8 @@ var (
 	ErrBranchNameRequired               = errors.New("branch name is required")
 	ErrPrimaryWorktreeRootRequired      = errors.New("primary worktree root is required")
 	ErrPrimaryWorktreeRootAbsolute      = errors.New("primary worktree root must be absolute")
+	ErrSiblingWorktreeFormatMalformed   = errors.New("sibling worktree format placeholder is malformed")
+	ErrUnsupportedSiblingFormatVariable = errors.New("unsupported sibling worktree format variable")
 )
 
 func (client *Client) CreateWorktreeForBranchCandidate(ctx context.Context, candidate wt.Candidate, layout wt.WorktreeLayout) (string, error) {
@@ -45,7 +48,7 @@ func (client *Client) CreateWorktreeForBranchCandidate(ctx context.Context, cand
 		return "", err
 	}
 
-	worktreePath, err := resolveWorktreePath(primaryWorktreeRoot, branchName, layout)
+	worktreePath, err := resolveWorktreePath(primaryWorktreeRoot, branchName, layout, client.siblingFormat)
 	if err != nil {
 		return "", err
 	}
@@ -116,7 +119,7 @@ func (client *Client) resolvePrimaryWorktreeRoot(ctx context.Context) (string, e
 	return filepath.Clean(primaryWorktreeRoot), nil
 }
 
-func resolveWorktreePath(primaryWorktreeRoot string, branchName string, layout wt.WorktreeLayout) (string, error) {
+func resolveWorktreePath(primaryWorktreeRoot string, branchName string, layout wt.WorktreeLayout, siblingFormat string) (string, error) {
 	if branchName == "" {
 		return "", ErrBranchNameRequired
 	}
@@ -136,12 +139,78 @@ func resolveWorktreePath(primaryWorktreeRoot string, branchName string, layout w
 
 	switch layout {
 	case wt.WorktreeLayoutSibling:
-		return filepath.Join(filepath.Dir(normalizedPrimaryWorktreeRoot), branchName), nil
+		siblingDirectoryName, err := resolveSiblingWorktreeDirectoryName(
+			normalizedPrimaryWorktreeRoot,
+			branchName,
+			siblingFormat,
+		)
+		if err != nil {
+			return "", err
+		}
+
+		return filepath.Join(filepath.Dir(normalizedPrimaryWorktreeRoot), siblingDirectoryName), nil
 	case wt.WorktreeLayoutSubdir:
 		return filepath.Join(normalizedPrimaryWorktreeRoot, worktreeLayoutSubdirectoryDir, branchName), nil
 	default:
 		return "", fmt.Errorf("%w %q", ErrUnsupportedWorktreeLayout, layout)
 	}
+}
+
+func resolveSiblingWorktreeDirectoryName(primaryWorktreeRoot string, worktreeName string, siblingFormat string) (string, error) {
+	repositoryName := filepath.Base(primaryWorktreeRoot)
+	resolvedFormat := strings.TrimSpace(siblingFormat)
+	if resolvedFormat == "" {
+		resolvedFormat = defaultSiblingWorktreeFormat
+	}
+
+	directoryName, err := expandSiblingFormat(resolvedFormat, map[string]string{
+		"REPO":     repositoryName,
+		"WORKTREE": worktreeName,
+	})
+	if err != nil {
+		return "", fmt.Errorf("expand sibling worktree format %q: %w", resolvedFormat, err)
+	}
+
+	return directoryName, nil
+}
+
+func expandSiblingFormat(format string, variables map[string]string) (string, error) {
+	var outputBuilder strings.Builder
+
+	for index := 0; index < len(format); index++ {
+		if format[index] != '$' {
+			outputBuilder.WriteByte(format[index])
+			continue
+		}
+
+		if index+1 >= len(format) || format[index+1] != '{' {
+			outputBuilder.WriteByte(format[index])
+			continue
+		}
+
+		placeholderContentStart := index + len("${")
+		placeholderEndOffset := strings.IndexByte(format[placeholderContentStart:], '}')
+		if placeholderEndOffset < 0 {
+			return "", ErrSiblingWorktreeFormatMalformed
+		}
+
+		placeholderNameStart := placeholderContentStart
+		placeholderNameEnd := placeholderNameStart + placeholderEndOffset
+		placeholderName := format[placeholderNameStart:placeholderNameEnd]
+		if placeholderName == "" || strings.Contains(placeholderName, "${") {
+			return "", ErrSiblingWorktreeFormatMalformed
+		}
+
+		replacementValue, ok := variables[placeholderName]
+		if !ok {
+			return "", fmt.Errorf("%w %q", ErrUnsupportedSiblingFormatVariable, placeholderName)
+		}
+
+		outputBuilder.WriteString(replacementValue)
+		index = placeholderNameEnd
+	}
+
+	return outputBuilder.String(), nil
 }
 
 func buildWorktreeAddCommandArguments(worktreePath string, localBranchName string, branchTarget string, trackRemoteBranch bool) []string {

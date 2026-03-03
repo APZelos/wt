@@ -25,7 +25,10 @@ func buildCLI() (*cobra.Command, error) {
 			return "", fmt.Errorf("build runtime logger: %w", err)
 		}
 
-		gitClient, err := git.New(git.Deps{Runner: &git.ExecRunner{}, Logger: runtimeLogger})
+		gitClient, err := git.New(
+			git.Deps{Runner: &git.ExecRunner{}, Logger: runtimeLogger},
+			git.Options{SiblingFormat: runtimeConfig.Worktree.SiblingFormat},
+		)
 		if err != nil {
 			return "", fmt.Errorf("create git client: %w", err)
 		}

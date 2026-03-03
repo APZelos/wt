@@ -23,7 +23,8 @@ type MatchConfig struct {
 }
 
 type WorktreeConfig struct {
-	Layout wt.WorktreeLayout
+	Layout        wt.WorktreeLayout
+	SiblingFormat string
 }
 
 type MatchStrategy string
@@ -49,12 +50,18 @@ type MatchLayerConfig struct {
 }
 
 type WorktreeLayerConfig struct {
-	Layout *wt.WorktreeLayout `toml:"layout"`
+	Layout        *wt.WorktreeLayout `toml:"layout"`
+	SiblingFormat *string            `toml:"sibling_format"`
 }
 
 var (
-	ErrInvalidMatchStrategy             = errors.New("invalid match strategy")
-	ErrInvalidWorktreeLayout            = errors.New("invalid worktree layout")
+	ErrInvalidMatchStrategy                 = errors.New("invalid match strategy")
+	ErrInvalidWorktreeLayout                = errors.New("invalid worktree layout")
+	ErrInvalidWorktreeSiblingFormat         = errors.New("invalid worktree sibling format")
+	ErrUnsupportedSiblingFormatVariable     = errors.New("unsupported worktree sibling format variable")
+	ErrSiblingFormatWorktreeVariableMissing = errors.New(
+		"worktree sibling format must include ${WORKTREE}",
+	)
 	ErrUnresolvedRuntimeMatchStrategy   = errors.New("unresolved runtime match strategy")
 	ErrUnsupportedRuntimeMatchStrategy  = errors.New("unsupported runtime match strategy")
 	ErrUnsupportedRuntimeWorktreeLayout = errors.New("unsupported runtime worktree layout")
@@ -80,6 +87,58 @@ func ParseWorktreeLayout(input string) (wt.WorktreeLayout, error) {
 	default:
 		return "", fmt.Errorf("%w %q (supported: sibling, subdir)", ErrInvalidWorktreeLayout, input)
 	}
+}
+
+func ParseWorktreeSiblingFormat(input string) (string, error) {
+	normalizedInput := strings.TrimSpace(input)
+	if normalizedInput == "" {
+		return "", fmt.Errorf("%w %q", ErrInvalidWorktreeSiblingFormat, input)
+	}
+
+	worktreeVariablePresent := false
+
+	for index := 0; index < len(normalizedInput); index++ {
+		if normalizedInput[index] != '$' {
+			continue
+		}
+
+		if index+1 >= len(normalizedInput) || normalizedInput[index+1] != '{' {
+			continue
+		}
+
+		placeholderContentStart := index + len("${")
+		placeholderEndOffset := strings.IndexByte(normalizedInput[placeholderContentStart:], '}')
+		if placeholderEndOffset < 0 {
+			return "", fmt.Errorf("%w %q", ErrInvalidWorktreeSiblingFormat, input)
+		}
+
+		placeholderNameStart := placeholderContentStart
+		placeholderNameEnd := placeholderNameStart + placeholderEndOffset
+		placeholderName := normalizedInput[placeholderNameStart:placeholderNameEnd]
+		if placeholderName == "" || strings.Contains(placeholderName, "${") {
+			return "", fmt.Errorf("%w %q", ErrInvalidWorktreeSiblingFormat, input)
+		}
+
+		switch placeholderName {
+		case "REPO":
+		case "WORKTREE":
+			worktreeVariablePresent = true
+		default:
+			return "", fmt.Errorf(
+				"%w %q (supported: REPO, WORKTREE)",
+				ErrUnsupportedSiblingFormatVariable,
+				placeholderName,
+			)
+		}
+
+		index = placeholderNameEnd
+	}
+
+	if !worktreeVariablePresent {
+		return "", fmt.Errorf("%w %q", ErrSiblingFormatWorktreeVariableMissing, normalizedInput)
+	}
+
+	return normalizedInput, nil
 }
 
 func ValidateRuntimeMatchStrategy(strategy MatchStrategy) error {
@@ -133,6 +192,10 @@ func MergeLayerConfigs(layers ...LayerConfig) RuntimeConfig {
 		if layer.Worktree.Layout != nil {
 			runtimeConfig.Worktree.Layout = *layer.Worktree.Layout
 		}
+
+		if layer.Worktree.SiblingFormat != nil {
+			runtimeConfig.Worktree.SiblingFormat = *layer.Worktree.SiblingFormat
+		}
 	}
 
 	return runtimeConfig
@@ -157,6 +220,15 @@ func normalizeLayerConfig(layerConfig LayerConfig) (LayerConfig, error) {
 		layerConfig.Worktree.Layout = worktreeLayoutPointer(normalizedLayout)
 	}
 
+	if layerConfig.Worktree.SiblingFormat != nil {
+		normalizedSiblingFormat, err := ParseWorktreeSiblingFormat(*layerConfig.Worktree.SiblingFormat)
+		if err != nil {
+			return LayerConfig{}, err
+		}
+
+		layerConfig.Worktree.SiblingFormat = stringPointer(normalizedSiblingFormat)
+	}
+
 	return layerConfig, nil
 }
 
@@ -165,5 +237,9 @@ func matchStrategyPointer(value MatchStrategy) *MatchStrategy {
 }
 
 func worktreeLayoutPointer(value wt.WorktreeLayout) *wt.WorktreeLayout {
+	return &value
+}
+
+func stringPointer(value string) *string {
 	return &value
 }

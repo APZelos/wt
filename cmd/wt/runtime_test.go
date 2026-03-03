@@ -399,6 +399,21 @@ func Test_Runtime_Config(t *testing.T) {
 		assert.Equal(t, wt.WorktreeLayoutSubdir, runtimeConfig.Worktree.Layout)
 	})
 
+	t.Run("should allow local worktree sibling format to override global worktree sibling format", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		writeLocalConfig(t, repositoryRoot, "[worktree]\nsibling_format = \"local-${WORKTREE}-from-${REPO}\"\n")
+		setWorkingDirectory(t, repositoryRoot)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		writeGlobalConfig(t, globalConfigHome, "[worktree]\nsibling_format = \"global-${WORKTREE}\"\n")
+
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.Equal(t, "local-${WORKTREE}-from-${REPO}", runtimeConfig.Worktree.SiblingFormat)
+	})
+
 	t.Run("should allow flag value to override global and local config values", func(t *testing.T) {
 		repositoryRoot := createRepository(t)
 		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n")
@@ -622,7 +637,11 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 
 	t.Run("should update existing local config and preserve unrelated settings", func(t *testing.T) {
 		repositoryRoot := createRepository(t)
-		writeLocalConfig(t, repositoryRoot, "[debug]\nenabled = true\n\n[match]\nstrategy = \"fuzzy\"\n")
+		writeLocalConfig(
+			t,
+			repositoryRoot,
+			"[debug]\nenabled = true\n\n[match]\nstrategy = \"fuzzy\"\n\n[worktree]\nsibling_format = \"wt-${WORKTREE}-from-${REPO}\"\n",
+		)
 		setWorkingDirectory(t, repositoryRoot)
 
 		err := NewRuntime().PersistLocalWorktreeLayout(wt.WorktreeLayoutSubdir)
@@ -638,6 +657,9 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 		}
 		if assert.NotNil(t, layerConfig.Worktree.Layout) {
 			assert.Equal(t, wt.WorktreeLayoutSubdir, *layerConfig.Worktree.Layout)
+		}
+		if assert.NotNil(t, layerConfig.Worktree.SiblingFormat) {
+			assert.Equal(t, "wt-${WORKTREE}-from-${REPO}", *layerConfig.Worktree.SiblingFormat)
 		}
 	})
 
@@ -684,7 +706,7 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 
 	t.Run("should write to linked worktree local config when linked local config exists", func(t *testing.T) {
 		primaryWorktreeDirectory, linkedWorktreeDirectory := createLinkedWorktreeLayout(t)
-		writeLocalConfig(t, linkedWorktreeDirectory, "[debug]\nenabled = true\n")
+		writeLocalConfig(t, linkedWorktreeDirectory, "[debug]\nenabled = true\n\n[worktree]\nsibling_format = \"${REPO}-${WORKTREE}\"\n")
 		setWorkingDirectory(t, linkedWorktreeDirectory)
 
 		err := NewRuntime().PersistLocalWorktreeLayout(wt.WorktreeLayoutSibling)
@@ -697,6 +719,9 @@ func Test_Runtime_PersistLocalWorktreeLayout(t *testing.T) {
 		}
 		if assert.NotNil(t, linkedLayerConfig.Worktree.Layout) {
 			assert.Equal(t, wt.WorktreeLayoutSibling, *linkedLayerConfig.Worktree.Layout)
+		}
+		if assert.NotNil(t, linkedLayerConfig.Worktree.SiblingFormat) {
+			assert.Equal(t, "${REPO}-${WORKTREE}", *linkedLayerConfig.Worktree.SiblingFormat)
 		}
 
 		_, statErr := os.Stat(filepath.Join(primaryWorktreeDirectory, localConfigFileName))

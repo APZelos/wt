@@ -2,13 +2,15 @@ package git
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/apzelos/wt"
 )
 
 type Client struct {
-	runner Runner
-	logger wt.Logger
+	runner        Runner
+	logger        wt.Logger
+	siblingFormat string
 }
 
 type Deps struct {
@@ -16,12 +18,16 @@ type Deps struct {
 	Logger wt.Logger
 }
 
+type Options struct {
+	SiblingFormat string
+}
+
 var (
 	ErrClientRunnerRequired = errors.New("runner is required")
 	ErrClientLoggerRequired = errors.New("logger is required")
 )
 
-func New(deps Deps) (*Client, error) {
+func New(deps Deps, options Options) (*Client, error) {
 	if deps.Runner == nil {
 		return nil, ErrClientRunnerRequired
 	}
@@ -30,5 +36,9 @@ func New(deps Deps) (*Client, error) {
 		return nil, ErrClientLoggerRequired
 	}
 
-	return &Client{runner: deps.Runner, logger: deps.Logger}, nil
+	return &Client{
+		runner:        deps.Runner,
+		logger:        deps.Logger,
+		siblingFormat: strings.TrimSpace(options.SiblingFormat),
+	}, nil
 }

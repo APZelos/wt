@@ -3,6 +3,7 @@ package config
 import (
 	"bytes"
 	"fmt"
+	"strings"
 
 	"github.com/apzelos/wt"
 	toml "github.com/pelletier/go-toml/v2"
@@ -24,8 +25,12 @@ func RenderRuntimeConfigTOML(runtimeConfig RuntimeConfig) (string, error) {
 		Match: matchRuntimeConfigPublicView{Strategy: runtimeConfig.Match.Strategy},
 	}
 
-	if runtimeConfig.Worktree.Layout != "" {
-		publicConfig.Worktree = &worktreeRuntimeConfigPublicView{Layout: runtimeConfig.Worktree.Layout}
+	normalizedSiblingFormat := strings.TrimSpace(runtimeConfig.Worktree.SiblingFormat)
+	if runtimeConfig.Worktree.Layout != "" || normalizedSiblingFormat != "" {
+		publicConfig.Worktree = &worktreeRuntimeConfigPublicView{
+			Layout:        runtimeConfig.Worktree.Layout,
+			SiblingFormat: normalizedSiblingFormat,
+		}
 	}
 
 	var output bytes.Buffer
@@ -54,5 +59,6 @@ type matchRuntimeConfigPublicView struct {
 }
 
 type worktreeRuntimeConfigPublicView struct {
-	Layout wt.WorktreeLayout `toml:"layout"`
+	Layout        wt.WorktreeLayout `toml:"layout,omitempty"`
+	SiblingFormat string            `toml:"sibling_format,omitempty"`
 }

@@ -153,7 +153,7 @@ branch refs/heads/main
 			runner := new(MockRunner)
 			runner.On("Run", mock.Anything, mock.Anything).Return(tt.stdout, "", nil)
 
-			gitClient, err := git.New(git.Deps{Runner: runner, Logger: logger.NewNoop()})
+			gitClient, err := git.New(git.Deps{Runner: runner, Logger: logger.NewNoop()}, git.Options{})
 			require.NoError(t, err)
 
 			got, err := gitClient.ListWorktrees(t.Context())
