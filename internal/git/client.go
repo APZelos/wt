@@ -11,6 +11,7 @@ type Client struct {
 	runner        Runner
 	logger        wt.Logger
 	siblingFormat string
+	slugify       bool
 }
 
 type Deps struct {
@@ -20,6 +21,7 @@ type Deps struct {
 
 type Options struct {
 	SiblingFormat string
+	Slugify       bool
 }
 
 var (
@@ -40,5 +42,6 @@ func New(deps Deps, options Options) (*Client, error) {
 		runner:        deps.Runner,
 		logger:        deps.Logger,
 		siblingFormat: strings.TrimSpace(options.SiblingFormat),
+		slugify:       options.Slugify,
 	}, nil
 }

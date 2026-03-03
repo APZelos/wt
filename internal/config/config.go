@@ -25,6 +25,7 @@ type MatchConfig struct {
 type WorktreeConfig struct {
 	Layout        wt.WorktreeLayout
 	SiblingFormat string
+	Slugify       bool
 }
 
 type MatchStrategy string
@@ -52,6 +53,7 @@ type MatchLayerConfig struct {
 type WorktreeLayerConfig struct {
 	Layout        *wt.WorktreeLayout `toml:"layout"`
 	SiblingFormat *string            `toml:"sibling_format"`
+	Slugify       *bool              `toml:"slugify"`
 }
 
 var (
@@ -195,6 +197,10 @@ func MergeLayerConfigs(layers ...LayerConfig) RuntimeConfig {
 
 		if layer.Worktree.SiblingFormat != nil {
 			runtimeConfig.Worktree.SiblingFormat = *layer.Worktree.SiblingFormat
+		}
+
+		if layer.Worktree.Slugify != nil {
+			runtimeConfig.Worktree.Slugify = *layer.Worktree.Slugify
 		}
 	}
 

@@ -42,4 +42,14 @@ func Test_New(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotNil(t, client)
 	})
+
+	t.Run("should create client when slugify option is enabled", func(t *testing.T) {
+		client, err := git.New(
+			git.Deps{Runner: &MockRunner{}, Logger: logger.NewNoop()},
+			git.Options{Slugify: true},
+		)
+
+		require.NoError(t, err)
+		assert.NotNil(t, client)
+	})
 }

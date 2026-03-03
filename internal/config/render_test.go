@@ -75,6 +75,19 @@ func Test_RenderRuntimeConfigTOML(t *testing.T) {
 		assert.Equal(t, "[debug]\nenabled = true\n\n[match]\nstrategy = 'exact'\n\n[worktree]\nsibling_format = 'wt-${WORKTREE}-from-${REPO}'\n", output)
 	})
 
+	t.Run("should render worktree section when runtime slugify is enabled", func(t *testing.T) {
+		runtimeConfig := config.RuntimeConfig{
+			Debug:    config.DebugConfig{Enabled: true},
+			Match:    config.MatchConfig{Strategy: config.MatchStrategyExact},
+			Worktree: config.WorktreeConfig{Slugify: true},
+		}
+
+		output, err := config.RenderRuntimeConfigTOML(runtimeConfig)
+
+		require.NoError(t, err)
+		assert.Equal(t, "[debug]\nenabled = true\n\n[match]\nstrategy = 'exact'\n\n[worktree]\nslugify = true\n", output)
+	})
+
 	t.Run("should return error when runtime worktree layout is unsupported", func(t *testing.T) {
 		output, err := config.RenderRuntimeConfigTOML(config.RuntimeConfig{
 			Debug:    config.DebugConfig{Enabled: true},
@@ -91,7 +104,7 @@ func Test_RenderRuntimeConfigTOML(t *testing.T) {
 		runtimeConfig := config.RuntimeConfig{
 			Debug:    config.DebugConfig{Enabled: true},
 			Match:    config.MatchConfig{Strategy: config.MatchStrategyExact},
-			Worktree: config.WorktreeConfig{Layout: wt.WorktreeLayoutSibling, SiblingFormat: "${REPO}-${WORKTREE}"},
+			Worktree: config.WorktreeConfig{Layout: wt.WorktreeLayoutSibling, SiblingFormat: "${REPO}-${WORKTREE}", Slugify: true},
 		}
 
 		firstOutput, firstErr := config.RenderRuntimeConfigTOML(runtimeConfig)

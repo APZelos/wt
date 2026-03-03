@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/apzelos/wt"
 )
@@ -25,9 +26,19 @@ var (
 	ErrBranchNameRequired               = errors.New("branch name is required")
 	ErrPrimaryWorktreeRootRequired      = errors.New("primary worktree root is required")
 	ErrPrimaryWorktreeRootAbsolute      = errors.New("primary worktree root must be absolute")
+	ErrWorktreeDirectoryNameRequired    = errors.New("worktree directory name is required")
+	ErrWorktreeDirectoryNameRelative    = errors.New("worktree directory name must be relative")
+	ErrWorktreeDirectoryNameTraversal   = errors.New("worktree directory name must not contain traversal segments")
+	ErrSlugifiedWorktreeNameEmpty       = errors.New("slugified worktree directory name is empty")
 	ErrSiblingWorktreeFormatMalformed   = errors.New("sibling worktree format placeholder is malformed")
 	ErrUnsupportedSiblingFormatVariable = errors.New("unsupported sibling worktree format variable")
 )
+
+type worktreePathOptions struct {
+	layout        wt.WorktreeLayout
+	siblingFormat string
+	slugify       bool
+}
 
 func (client *Client) CreateWorktreeForBranchCandidate(ctx context.Context, candidate wt.Candidate, layout wt.WorktreeLayout) (string, error) {
 	branchName, branchTarget, trackRemoteBranch, err := resolveBranchCandidate(candidate)
@@ -48,7 +59,11 @@ func (client *Client) CreateWorktreeForBranchCandidate(ctx context.Context, cand
 		return "", err
 	}
 
-	worktreePath, err := resolveWorktreePath(primaryWorktreeRoot, branchName, layout, client.siblingFormat)
+	worktreePath, err := resolveWorktreePath(primaryWorktreeRoot, branchName, worktreePathOptions{
+		layout:        layout,
+		siblingFormat: client.siblingFormat,
+		slugify:       client.slugify,
+	})
 	if err != nil {
 		return "", err
 	}
@@ -119,7 +134,7 @@ func (client *Client) resolvePrimaryWorktreeRoot(ctx context.Context) (string, e
 	return filepath.Clean(primaryWorktreeRoot), nil
 }
 
-func resolveWorktreePath(primaryWorktreeRoot string, branchName string, layout wt.WorktreeLayout, siblingFormat string) (string, error) {
+func resolveWorktreePath(primaryWorktreeRoot string, branchName string, options worktreePathOptions) (string, error) {
 	if branchName == "" {
 		return "", ErrBranchNameRequired
 	}
@@ -137,26 +152,32 @@ func resolveWorktreePath(primaryWorktreeRoot string, branchName string, layout w
 		return "", ErrPrimaryWorktreeRootAbsolute
 	}
 
-	switch layout {
+	switch options.layout {
 	case wt.WorktreeLayoutSibling:
 		siblingDirectoryName, err := resolveSiblingWorktreeDirectoryName(
 			normalizedPrimaryWorktreeRoot,
 			branchName,
-			siblingFormat,
+			options.siblingFormat,
+			options.slugify,
 		)
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("resolve sibling worktree directory name for branch %q: %w", branchName, err)
 		}
 
 		return filepath.Join(filepath.Dir(normalizedPrimaryWorktreeRoot), siblingDirectoryName), nil
 	case wt.WorktreeLayoutSubdir:
-		return filepath.Join(normalizedPrimaryWorktreeRoot, worktreeLayoutSubdirectoryDir, branchName), nil
+		directoryName, err := sanitizeWorktreeDirectoryName(branchName, options.slugify)
+		if err != nil {
+			return "", fmt.Errorf("sanitize subdir worktree directory name for branch %q: %w", branchName, err)
+		}
+
+		return filepath.Join(normalizedPrimaryWorktreeRoot, worktreeLayoutSubdirectoryDir, directoryName), nil
 	default:
-		return "", fmt.Errorf("%w %q", ErrUnsupportedWorktreeLayout, layout)
+		return "", fmt.Errorf("%w %q", ErrUnsupportedWorktreeLayout, options.layout)
 	}
 }
 
-func resolveSiblingWorktreeDirectoryName(primaryWorktreeRoot string, worktreeName string, siblingFormat string) (string, error) {
+func resolveSiblingWorktreeDirectoryName(primaryWorktreeRoot string, worktreeName string, siblingFormat string, slugify bool) (string, error) {
 	repositoryName := filepath.Base(primaryWorktreeRoot)
 	resolvedFormat := strings.TrimSpace(siblingFormat)
 	if resolvedFormat == "" {
@@ -171,7 +192,68 @@ func resolveSiblingWorktreeDirectoryName(primaryWorktreeRoot string, worktreeNam
 		return "", fmt.Errorf("expand sibling worktree format %q: %w", resolvedFormat, err)
 	}
 
+	directoryName, err = sanitizeWorktreeDirectoryName(directoryName, slugify)
+	if err != nil {
+		return "", fmt.Errorf("sanitize sibling worktree directory name: %w", err)
+	}
+
 	return directoryName, nil
+}
+
+func sanitizeWorktreeDirectoryName(input string, slugify bool) (string, error) {
+	normalizedInput := strings.TrimSpace(input)
+	if slugify {
+		slugifiedDirectoryName := slugifyWorktreeDirectoryName(normalizedInput)
+		if slugifiedDirectoryName == "" {
+			return "", ErrSlugifiedWorktreeNameEmpty
+		}
+
+		normalizedInput = slugifiedDirectoryName
+	}
+
+	if normalizedInput == "" {
+		return "", ErrWorktreeDirectoryNameRequired
+	}
+
+	if filepath.IsAbs(normalizedInput) {
+		return "", ErrWorktreeDirectoryNameRelative
+	}
+
+	for _, segment := range splitWorktreeDirectoryNameSegments(normalizedInput) {
+		if segment == "." || segment == ".." {
+			return "", ErrWorktreeDirectoryNameTraversal
+		}
+	}
+
+	return normalizedInput, nil
+}
+
+func slugifyWorktreeDirectoryName(input string) string {
+	normalizedInput := strings.TrimSpace(input)
+
+	var outputBuilder strings.Builder
+	previousCharacterDash := false
+
+	for _, character := range normalizedInput {
+		replacement := character
+		if character == '/' || character == '\\' || unicode.IsSpace(character) || !isAllowedWorktreeSlugCharacter(character) {
+			replacement = '-'
+		}
+
+		if replacement == '-' {
+			if !previousCharacterDash {
+				outputBuilder.WriteRune('-')
+				previousCharacterDash = true
+			}
+
+			continue
+		}
+
+		outputBuilder.WriteRune(replacement)
+		previousCharacterDash = false
+	}
+
+	return strings.Trim(outputBuilder.String(), "-.")
 }
 
 func expandSiblingFormat(format string, variables map[string]string) (string, error) {
@@ -219,4 +301,19 @@ func buildWorktreeAddCommandArguments(worktreePath string, localBranchName strin
 	}
 
 	return []string{"worktree", "add", worktreePath, branchTarget}
+}
+
+func splitWorktreeDirectoryNameSegments(input string) []string {
+	return strings.FieldsFunc(input, func(character rune) bool {
+		return character == '/' || character == '\\'
+	})
+}
+
+func isAllowedWorktreeSlugCharacter(character rune) bool {
+	return (character >= 'A' && character <= 'Z') ||
+		(character >= 'a' && character <= 'z') ||
+		(character >= '0' && character <= '9') ||
+		character == '.' ||
+		character == '_' ||
+		character == '-'
 }

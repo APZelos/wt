@@ -205,6 +205,15 @@ func Test_Runtime_Config(t *testing.T) {
 		assert.Empty(t, runtimeConfig.Worktree.Layout)
 	})
 
+	t.Run("should keep worktree slugify disabled when no source overrides it", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.False(t, runtimeConfig.Worktree.Slugify)
+	})
+
 	t.Run("should apply last layer value when debug flag is not provided", func(t *testing.T) {
 		setWorkingDirectory(t, t.TempDir())
 
@@ -355,6 +364,20 @@ func Test_Runtime_Config(t *testing.T) {
 		assert.Equal(t, wt.WorktreeLayoutSibling, runtimeConfig.Worktree.Layout)
 	})
 
+	t.Run("should load worktree slugify from local config file in repository root", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		writeLocalConfig(t, repositoryRoot, "[worktree]\nslugify = true\n")
+
+		nestedDirectory := filepath.Join(repositoryRoot, "nested", "deeper")
+		require.NoError(t, os.MkdirAll(nestedDirectory, 0o755))
+		setWorkingDirectory(t, nestedDirectory)
+
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.True(t, runtimeConfig.Worktree.Slugify)
+	})
+
 	t.Run("should load debug setting from global config file when local source is unavailable", func(t *testing.T) {
 		outsideRepositoryDirectory := t.TempDir()
 		setWorkingDirectory(t, outsideRepositoryDirectory)
@@ -367,6 +390,20 @@ func Test_Runtime_Config(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.True(t, runtimeConfig.Debug.Enabled)
+	})
+
+	t.Run("should load worktree slugify from global config file when local source is unavailable", func(t *testing.T) {
+		outsideRepositoryDirectory := t.TempDir()
+		setWorkingDirectory(t, outsideRepositoryDirectory)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		writeGlobalConfig(t, globalConfigHome, "[worktree]\nslugify = true\n")
+
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.True(t, runtimeConfig.Worktree.Slugify)
 	})
 
 	t.Run("should allow local config value to override global config value", func(t *testing.T) {
@@ -412,6 +449,21 @@ func Test_Runtime_Config(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, "local-${WORKTREE}-from-${REPO}", runtimeConfig.Worktree.SiblingFormat)
+	})
+
+	t.Run("should allow local worktree slugify to override global worktree slugify", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		writeLocalConfig(t, repositoryRoot, "[worktree]\nslugify = false\n")
+		setWorkingDirectory(t, repositoryRoot)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		writeGlobalConfig(t, globalConfigHome, "[worktree]\nslugify = true\n")
+
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.False(t, runtimeConfig.Worktree.Slugify)
 	})
 
 	t.Run("should allow flag value to override global and local config values", func(t *testing.T) {
@@ -613,6 +665,18 @@ func Test_Runtime_Config(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.True(t, runtimeConfig.Debug.Enabled)
+	})
+
+	t.Run("should prioritize linked worktree local slugify over primary worktree local slugify", func(t *testing.T) {
+		primaryWorktreeDirectory, linkedWorktreeDirectory := createLinkedWorktreeLayout(t)
+		writeLocalConfig(t, primaryWorktreeDirectory, "[worktree]\nslugify = false\n")
+		writeLocalConfig(t, linkedWorktreeDirectory, "[worktree]\nslugify = true\n")
+		setWorkingDirectory(t, linkedWorktreeDirectory)
+
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.True(t, runtimeConfig.Worktree.Slugify)
 	})
 }
 

@@ -37,6 +37,12 @@ func Test_DefaultLayerConfig(t *testing.T) {
 
 		assert.Nil(t, layerConfig.Worktree.SiblingFormat)
 	})
+
+	t.Run("should keep worktree slugify unresolved by default", func(t *testing.T) {
+		layerConfig := config.DefaultLayerConfig()
+
+		assert.Nil(t, layerConfig.Worktree.Slugify)
+	})
 }
 
 func Test_MergeLayerConfigs(t *testing.T) {
@@ -143,6 +149,34 @@ func Test_MergeLayerConfigs(t *testing.T) {
 		)
 
 		assert.Equal(t, "local-${WORKTREE}-from-${REPO}", runtimeConfig.Worktree.SiblingFormat)
+	})
+
+	t.Run("should keep worktree slugify false when no layer sets it", func(t *testing.T) {
+		runtimeConfig := config.MergeLayerConfigs(
+			config.LayerConfig{},
+			config.LayerConfig{},
+		)
+
+		assert.False(t, runtimeConfig.Worktree.Slugify)
+	})
+
+	t.Run("should keep lower-priority worktree slugify when higher-priority layer does not set it", func(t *testing.T) {
+		runtimeConfig := config.MergeLayerConfigs(
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Slugify: boolPointer(true)}},
+			config.LayerConfig{},
+		)
+
+		assert.True(t, runtimeConfig.Worktree.Slugify)
+	})
+
+	t.Run("should apply last non-nil worktree slugify across layers", func(t *testing.T) {
+		runtimeConfig := config.MergeLayerConfigs(
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Slugify: boolPointer(false)}},
+			config.LayerConfig{},
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{Slugify: boolPointer(true)}},
+		)
+
+		assert.True(t, runtimeConfig.Worktree.Slugify)
 	})
 }
 

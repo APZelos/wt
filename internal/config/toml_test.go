@@ -11,7 +11,7 @@ import (
 
 func Test_ParseLayerConfigTOML(t *testing.T) {
 	t.Run("should decode known TOML fields into a layer config", func(t *testing.T) {
-		layerConfig, err := config.ParseLayerConfigTOML([]byte("[debug]\nenabled = true\n\n[match]\nstrategy = \"fuzzy\"\n\n[worktree]\nlayout = \"sibling\"\nsibling_format = \"${REPO}-${WORKTREE}\"\n"))
+		layerConfig, err := config.ParseLayerConfigTOML([]byte("[debug]\nenabled = true\n\n[match]\nstrategy = \"fuzzy\"\n\n[worktree]\nlayout = \"sibling\"\nsibling_format = \"${REPO}-${WORKTREE}\"\nslugify = true\n"))
 
 		require.NoError(t, err)
 		if assert.NotNil(t, layerConfig.Debug.Enabled) {
@@ -25,6 +25,18 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		}
 		if assert.NotNil(t, layerConfig.Worktree.SiblingFormat) {
 			assert.Equal(t, "${REPO}-${WORKTREE}", *layerConfig.Worktree.SiblingFormat)
+		}
+		if assert.NotNil(t, layerConfig.Worktree.Slugify) {
+			assert.True(t, *layerConfig.Worktree.Slugify)
+		}
+	})
+
+	t.Run("should decode worktree slugify values", func(t *testing.T) {
+		layerConfig, err := config.ParseLayerConfigTOML([]byte("[worktree]\nslugify = false\n"))
+
+		require.NoError(t, err)
+		if assert.NotNil(t, layerConfig.Worktree.Slugify) {
+			assert.False(t, *layerConfig.Worktree.Slugify)
 		}
 	})
 
@@ -64,6 +76,13 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 
 	t.Run("should return error when TOML field type mismatches schema", func(t *testing.T) {
 		_, err := config.ParseLayerConfigTOML([]byte("[debug]\nenabled = \"yes\"\n"))
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "cannot decode")
+	})
+
+	t.Run("should return error when slugify field type mismatches schema", func(t *testing.T) {
+		_, err := config.ParseLayerConfigTOML([]byte("[worktree]\nslugify = \"yes\"\n"))
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "cannot decode")
@@ -117,5 +136,6 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		assert.Nil(t, layerConfig.Match.Strategy)
 		assert.Nil(t, layerConfig.Worktree.Layout)
 		assert.Nil(t, layerConfig.Worktree.SiblingFormat)
+		assert.Nil(t, layerConfig.Worktree.Slugify)
 	})
 }
