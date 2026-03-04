@@ -52,4 +52,14 @@ func Test_New(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotNil(t, client)
 	})
+
+	t.Run("should create client when subdir directory option is provided", func(t *testing.T) {
+		client, err := git.New(
+			git.Deps{Runner: &MockRunner{}, Logger: logger.NewNoop()},
+			git.Options{SubdirDir: " .wt "},
+		)
+
+		require.NoError(t, err)
+		assert.NotNil(t, client)
+	})
 }

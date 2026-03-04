@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	worktreeLayoutSubdirectoryDir = ".worktrees"
-	defaultSiblingWorktreeFormat  = "${REPO}-${WORKTREE}"
+	defaultWorktreeLayoutSubdirectoryDir = ".worktrees"
+	defaultSiblingWorktreeFormat         = "${REPO}-${WORKTREE}"
 )
 
 var (
@@ -29,6 +29,7 @@ var (
 	ErrWorktreeDirectoryNameRequired    = errors.New("worktree directory name is required")
 	ErrWorktreeDirectoryNameRelative    = errors.New("worktree directory name must be relative")
 	ErrWorktreeDirectoryNameTraversal   = errors.New("worktree directory name must not contain traversal segments")
+	ErrInvalidSubdirRootDirectoryName   = errors.New("invalid subdir root directory name")
 	ErrSlugifiedWorktreeNameEmpty       = errors.New("slugified worktree directory name is empty")
 	ErrSiblingWorktreeFormatMalformed   = errors.New("sibling worktree format placeholder is malformed")
 	ErrUnsupportedSiblingFormatVariable = errors.New("unsupported sibling worktree format variable")
@@ -37,6 +38,7 @@ var (
 type worktreePathOptions struct {
 	layout        wt.WorktreeLayout
 	siblingFormat string
+	subdirDir     string
 	slugify       bool
 }
 
@@ -62,6 +64,7 @@ func (client *Client) CreateWorktreeForBranchCandidate(ctx context.Context, cand
 	worktreePath, err := resolveWorktreePath(primaryWorktreeRoot, branchName, worktreePathOptions{
 		layout:        layout,
 		siblingFormat: client.siblingFormat,
+		subdirDir:     client.subdirDir,
 		slugify:       client.slugify,
 	})
 	if err != nil {
@@ -171,10 +174,36 @@ func resolveWorktreePath(primaryWorktreeRoot string, branchName string, options 
 			return "", fmt.Errorf("sanitize subdir worktree directory name for branch %q: %w", branchName, err)
 		}
 
-		return filepath.Join(normalizedPrimaryWorktreeRoot, worktreeLayoutSubdirectoryDir, directoryName), nil
+		subdirRootDirectoryName, err := resolveSubdirRootDirectoryName(options.subdirDir)
+		if err != nil {
+			return "", fmt.Errorf("resolve subdir root directory name: %w", err)
+		}
+
+		return filepath.Join(normalizedPrimaryWorktreeRoot, subdirRootDirectoryName, directoryName), nil
 	default:
 		return "", fmt.Errorf("%w %q", ErrUnsupportedWorktreeLayout, options.layout)
 	}
+}
+
+func resolveSubdirRootDirectoryName(configuredValue string) (string, error) {
+	normalizedValue := strings.TrimSpace(configuredValue)
+	if normalizedValue == "" {
+		return defaultWorktreeLayoutSubdirectoryDir, nil
+	}
+
+	if filepath.IsAbs(normalizedValue) {
+		return "", fmt.Errorf("%w %q", ErrInvalidSubdirRootDirectoryName, configuredValue)
+	}
+
+	if normalizedValue == "." || normalizedValue == ".." {
+		return "", fmt.Errorf("%w %q", ErrInvalidSubdirRootDirectoryName, configuredValue)
+	}
+
+	if strings.Contains(normalizedValue, "/") || strings.Contains(normalizedValue, "\\") {
+		return "", fmt.Errorf("%w %q", ErrInvalidSubdirRootDirectoryName, configuredValue)
+	}
+
+	return normalizedValue, nil
 }
 
 func resolveSiblingWorktreeDirectoryName(primaryWorktreeRoot string, worktreeName string, siblingFormat string, slugify bool) (string, error) {

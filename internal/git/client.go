@@ -11,6 +11,7 @@ type Client struct {
 	runner        Runner
 	logger        wt.Logger
 	siblingFormat string
+	subdirDir     string
 	slugify       bool
 }
 
@@ -21,6 +22,7 @@ type Deps struct {
 
 type Options struct {
 	SiblingFormat string
+	SubdirDir     string
 	Slugify       bool
 }
 
@@ -42,6 +44,7 @@ func New(deps Deps, options Options) (*Client, error) {
 		runner:        deps.Runner,
 		logger:        deps.Logger,
 		siblingFormat: strings.TrimSpace(options.SiblingFormat),
+		subdirDir:     strings.TrimSpace(options.SubdirDir),
 		slugify:       options.Slugify,
 	}, nil
 }

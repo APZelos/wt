@@ -138,6 +138,65 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 		runner.AssertExpectations(t)
 	})
 
+	t.Run("should create local branch worktree in custom subdir root under primary worktree", func(t *testing.T) {
+		runner := new(MockRunner)
+		primaryWorktreeRoot := filepath.Join(string(filepath.Separator), "Users", "me", "console", "main")
+		expectedWorktreePath := filepath.Join(primaryWorktreeRoot, ".trees", "release", "2026-02")
+
+		expectPrimaryWorktreeRootResolution(runner, primaryWorktreeRoot, ".git")
+		runner.On("Run", mock.Anything, []string{"worktree", "add", expectedWorktreePath, "release/2026-02"}).Return("", "", nil).Once()
+
+		gitClient := mustNewGitClientWithOptions(t, runner, git.Options{SubdirDir: ".trees"})
+
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:   wt.CandidateTypeLocalBranch,
+			Target: "release/2026-02",
+		}, wt.WorktreeLayoutSubdir)
+
+		require.NoError(t, err)
+		assert.Equal(t, expectedWorktreePath, worktreePath)
+		runner.AssertExpectations(t)
+	})
+
+	t.Run("should flatten custom subdir root worktree path when slugify is enabled", func(t *testing.T) {
+		runner := new(MockRunner)
+		primaryWorktreeRoot := filepath.Join(string(filepath.Separator), "Users", "me", "console", "main")
+		expectedWorktreePath := filepath.Join(primaryWorktreeRoot, ".trees", "release-2026-02")
+
+		expectPrimaryWorktreeRootResolution(runner, primaryWorktreeRoot, ".git")
+		runner.On("Run", mock.Anything, []string{"worktree", "add", expectedWorktreePath, "release/2026-02"}).Return("", "", nil).Once()
+
+		gitClient := mustNewGitClientWithOptions(t, runner, git.Options{SubdirDir: ".trees", Slugify: true})
+
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:   wt.CandidateTypeLocalBranch,
+			Target: "release/2026-02",
+		}, wt.WorktreeLayoutSubdir)
+
+		require.NoError(t, err)
+		assert.Equal(t, expectedWorktreePath, worktreePath)
+		runner.AssertExpectations(t)
+	})
+
+	t.Run("should reject invalid custom subdir root directory option", func(t *testing.T) {
+		runner := new(MockRunner)
+		primaryWorktreeRoot := filepath.Join(string(filepath.Separator), "Users", "me", "console", "main")
+
+		expectPrimaryWorktreeRootResolution(runner, primaryWorktreeRoot, ".git")
+
+		gitClient := mustNewGitClientWithOptions(t, runner, git.Options{SubdirDir: "../trees"})
+
+		worktreePath, err := gitClient.CreateWorktreeForBranchCandidate(t.Context(), wt.Candidate{
+			Type:   wt.CandidateTypeLocalBranch,
+			Target: "release/2026-02",
+		}, wt.WorktreeLayoutSubdir)
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, git.ErrInvalidSubdirRootDirectoryName)
+		assert.Empty(t, worktreePath)
+		runner.AssertExpectations(t)
+	})
+
 	t.Run("should create remote branch worktree with tracking branch arguments and collision-key naming", func(t *testing.T) {
 		runner := new(MockRunner)
 		workspaceDirectory := filepath.Join(string(filepath.Separator), "Users", "me", "console")

@@ -24,7 +24,10 @@ func RenderLayerConfigTOML(layerConfig LayerConfig) (string, error) {
 		publicConfig.Match = &matchLayerConfigPublicView{Strategy: *normalizedLayerConfig.Match.Strategy}
 	}
 
-	if normalizedLayerConfig.Worktree.Layout != nil || normalizedLayerConfig.Worktree.SiblingFormat != nil || normalizedLayerConfig.Worktree.Slugify != nil {
+	if normalizedLayerConfig.Worktree.Layout != nil ||
+		normalizedLayerConfig.Worktree.SiblingFormat != nil ||
+		normalizedLayerConfig.Worktree.SubdirDir != nil ||
+		normalizedLayerConfig.Worktree.Slugify != nil {
 		worktreePublicConfig := &worktreeLayerConfigPublicView{}
 
 		if normalizedLayerConfig.Worktree.Layout != nil {
@@ -33,6 +36,10 @@ func RenderLayerConfigTOML(layerConfig LayerConfig) (string, error) {
 
 		if normalizedLayerConfig.Worktree.SiblingFormat != nil {
 			worktreePublicConfig.SiblingFormat = *normalizedLayerConfig.Worktree.SiblingFormat
+		}
+
+		if normalizedLayerConfig.Worktree.SubdirDir != nil {
+			worktreePublicConfig.SubdirDir = *normalizedLayerConfig.Worktree.SubdirDir
 		}
 
 		if normalizedLayerConfig.Worktree.Slugify != nil {
@@ -70,5 +77,6 @@ type matchLayerConfigPublicView struct {
 type worktreeLayerConfigPublicView struct {
 	Layout        wt.WorktreeLayout `toml:"layout,omitempty"`
 	SiblingFormat string            `toml:"sibling_format,omitempty"`
+	SubdirDir     string            `toml:"subdir_dir,omitempty"`
 	Slugify       *bool             `toml:"slugify,omitempty"`
 }

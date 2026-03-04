@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/apzelos/wt"
@@ -36,6 +37,12 @@ func Test_DefaultLayerConfig(t *testing.T) {
 		layerConfig := config.DefaultLayerConfig()
 
 		assert.Nil(t, layerConfig.Worktree.SiblingFormat)
+	})
+
+	t.Run("should keep worktree subdir directory unresolved by default", func(t *testing.T) {
+		layerConfig := config.DefaultLayerConfig()
+
+		assert.Nil(t, layerConfig.Worktree.SubdirDir)
 	})
 
 	t.Run("should keep worktree slugify unresolved by default", func(t *testing.T) {
@@ -149,6 +156,34 @@ func Test_MergeLayerConfigs(t *testing.T) {
 		)
 
 		assert.Equal(t, "local-${WORKTREE}-from-${REPO}", runtimeConfig.Worktree.SiblingFormat)
+	})
+
+	t.Run("should not synthesize worktree subdir directory when no layer sets it", func(t *testing.T) {
+		runtimeConfig := config.MergeLayerConfigs(
+			config.LayerConfig{},
+			config.LayerConfig{},
+		)
+
+		assert.Empty(t, runtimeConfig.Worktree.SubdirDir)
+	})
+
+	t.Run("should keep lower-priority worktree subdir directory when higher-priority layer does not set it", func(t *testing.T) {
+		runtimeConfig := config.MergeLayerConfigs(
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{SubdirDir: stringPointer(".wt")}},
+			config.LayerConfig{},
+		)
+
+		assert.Equal(t, ".wt", runtimeConfig.Worktree.SubdirDir)
+	})
+
+	t.Run("should apply last non-nil worktree subdir directory across layers", func(t *testing.T) {
+		runtimeConfig := config.MergeLayerConfigs(
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{SubdirDir: stringPointer(".worktrees")}},
+			config.LayerConfig{},
+			config.LayerConfig{Worktree: config.WorktreeLayerConfig{SubdirDir: stringPointer("trees")}},
+		)
+
+		assert.Equal(t, "trees", runtimeConfig.Worktree.SubdirDir)
 	})
 
 	t.Run("should keep worktree slugify false when no layer sets it", func(t *testing.T) {
@@ -315,6 +350,65 @@ func Test_ParseWorktreeSiblingFormat(t *testing.T) {
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSiblingFormat)
+	})
+}
+
+func Test_ParseWorktreeSubdirDir(t *testing.T) {
+	t.Run("should parse worktree subdir directory", func(t *testing.T) {
+		directoryName, err := config.ParseWorktreeSubdirDir(".worktrees")
+
+		assert.NoError(t, err)
+		assert.Equal(t, ".worktrees", directoryName)
+	})
+
+	t.Run("should normalize worktree subdir directory by trimming surrounding whitespace", func(t *testing.T) {
+		directoryName, err := config.ParseWorktreeSubdirDir("  .wt  ")
+
+		assert.NoError(t, err)
+		assert.Equal(t, ".wt", directoryName)
+	})
+
+	t.Run("should return error when worktree subdir directory is empty", func(t *testing.T) {
+		_, err := config.ParseWorktreeSubdirDir("   ")
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSubdirDir)
+	})
+
+	t.Run("should return error when worktree subdir directory is absolute", func(t *testing.T) {
+		absolutePath := filepath.Join(string(filepath.Separator), "tmp", "worktrees")
+		_, err := config.ParseWorktreeSubdirDir(absolutePath)
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSubdirDir)
+	})
+
+	t.Run("should return error when worktree subdir directory is current directory", func(t *testing.T) {
+		_, err := config.ParseWorktreeSubdirDir(".")
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSubdirDir)
+	})
+
+	t.Run("should return error when worktree subdir directory is parent directory", func(t *testing.T) {
+		_, err := config.ParseWorktreeSubdirDir("..")
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSubdirDir)
+	})
+
+	t.Run("should return error when worktree subdir directory contains slash separators", func(t *testing.T) {
+		_, err := config.ParseWorktreeSubdirDir("worktrees/nested")
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSubdirDir)
+	})
+
+	t.Run("should return error when worktree subdir directory contains backslash separators", func(t *testing.T) {
+		_, err := config.ParseWorktreeSubdirDir(`worktrees\\nested`)
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSubdirDir)
 	})
 }
 

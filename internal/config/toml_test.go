@@ -11,7 +11,7 @@ import (
 
 func Test_ParseLayerConfigTOML(t *testing.T) {
 	t.Run("should decode known TOML fields into a layer config", func(t *testing.T) {
-		layerConfig, err := config.ParseLayerConfigTOML([]byte("[debug]\nenabled = true\n\n[match]\nstrategy = \"fuzzy\"\n\n[worktree]\nlayout = \"sibling\"\nsibling_format = \"${REPO}-${WORKTREE}\"\nslugify = true\n"))
+		layerConfig, err := config.ParseLayerConfigTOML([]byte("[debug]\nenabled = true\n\n[match]\nstrategy = \"fuzzy\"\n\n[worktree]\nlayout = \"sibling\"\nsibling_format = \"${REPO}-${WORKTREE}\"\nsubdir_dir = \".wt\"\nslugify = true\n"))
 
 		require.NoError(t, err)
 		if assert.NotNil(t, layerConfig.Debug.Enabled) {
@@ -25,6 +25,9 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		}
 		if assert.NotNil(t, layerConfig.Worktree.SiblingFormat) {
 			assert.Equal(t, "${REPO}-${WORKTREE}", *layerConfig.Worktree.SiblingFormat)
+		}
+		if assert.NotNil(t, layerConfig.Worktree.SubdirDir) {
+			assert.Equal(t, ".wt", *layerConfig.Worktree.SubdirDir)
 		}
 		if assert.NotNil(t, layerConfig.Worktree.Slugify) {
 			assert.True(t, *layerConfig.Worktree.Slugify)
@@ -64,6 +67,15 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		require.NoError(t, err)
 		if assert.NotNil(t, layerConfig.Worktree.SiblingFormat) {
 			assert.Equal(t, "wt-${WORKTREE}-from-${REPO}", *layerConfig.Worktree.SiblingFormat)
+		}
+	})
+
+	t.Run("should normalize worktree subdir directory values", func(t *testing.T) {
+		layerConfig, err := config.ParseLayerConfigTOML([]byte("[worktree]\nsubdir_dir = \"  .wt  \"\n"))
+
+		require.NoError(t, err)
+		if assert.NotNil(t, layerConfig.Worktree.SubdirDir) {
+			assert.Equal(t, ".wt", *layerConfig.Worktree.SubdirDir)
 		}
 	})
 
@@ -128,6 +140,48 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSiblingFormat)
 	})
 
+	t.Run("should return error when worktree subdir directory is empty", func(t *testing.T) {
+		_, err := config.ParseLayerConfigTOML([]byte("[worktree]\nsubdir_dir = \"   \"\n"))
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSubdirDir)
+	})
+
+	t.Run("should return error when worktree subdir directory is absolute", func(t *testing.T) {
+		_, err := config.ParseLayerConfigTOML([]byte("[worktree]\nsubdir_dir = \"/tmp/worktrees\"\n"))
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSubdirDir)
+	})
+
+	t.Run("should return error when worktree subdir directory is current directory", func(t *testing.T) {
+		_, err := config.ParseLayerConfigTOML([]byte("[worktree]\nsubdir_dir = \".\"\n"))
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSubdirDir)
+	})
+
+	t.Run("should return error when worktree subdir directory is parent directory", func(t *testing.T) {
+		_, err := config.ParseLayerConfigTOML([]byte("[worktree]\nsubdir_dir = \"..\"\n"))
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSubdirDir)
+	})
+
+	t.Run("should return error when worktree subdir directory contains slash separator", func(t *testing.T) {
+		_, err := config.ParseLayerConfigTOML([]byte("[worktree]\nsubdir_dir = \"worktrees/nested\"\n"))
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSubdirDir)
+	})
+
+	t.Run("should return error when worktree subdir directory contains backslash separator", func(t *testing.T) {
+		_, err := config.ParseLayerConfigTOML([]byte("[worktree]\nsubdir_dir = \"worktrees\\\\nested\"\n"))
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, config.ErrInvalidWorktreeSubdirDir)
+	})
+
 	t.Run("should return unset values when TOML is empty", func(t *testing.T) {
 		layerConfig, err := config.ParseLayerConfigTOML([]byte{})
 
@@ -136,6 +190,7 @@ func Test_ParseLayerConfigTOML(t *testing.T) {
 		assert.Nil(t, layerConfig.Match.Strategy)
 		assert.Nil(t, layerConfig.Worktree.Layout)
 		assert.Nil(t, layerConfig.Worktree.SiblingFormat)
+		assert.Nil(t, layerConfig.Worktree.SubdirDir)
 		assert.Nil(t, layerConfig.Worktree.Slugify)
 	})
 }

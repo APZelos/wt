@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/apzelos/wt"
@@ -25,6 +26,7 @@ type MatchConfig struct {
 type WorktreeConfig struct {
 	Layout        wt.WorktreeLayout
 	SiblingFormat string
+	SubdirDir     string
 	Slugify       bool
 }
 
@@ -53,6 +55,7 @@ type MatchLayerConfig struct {
 type WorktreeLayerConfig struct {
 	Layout        *wt.WorktreeLayout `toml:"layout"`
 	SiblingFormat *string            `toml:"sibling_format"`
+	SubdirDir     *string            `toml:"subdir_dir"`
 	Slugify       *bool              `toml:"slugify"`
 }
 
@@ -60,6 +63,7 @@ var (
 	ErrInvalidMatchStrategy                 = errors.New("invalid match strategy")
 	ErrInvalidWorktreeLayout                = errors.New("invalid worktree layout")
 	ErrInvalidWorktreeSiblingFormat         = errors.New("invalid worktree sibling format")
+	ErrInvalidWorktreeSubdirDir             = errors.New("invalid worktree subdir directory")
 	ErrUnsupportedSiblingFormatVariable     = errors.New("unsupported worktree sibling format variable")
 	ErrSiblingFormatWorktreeVariableMissing = errors.New(
 		"worktree sibling format must include ${WORKTREE}",
@@ -143,6 +147,27 @@ func ParseWorktreeSiblingFormat(input string) (string, error) {
 	return normalizedInput, nil
 }
 
+func ParseWorktreeSubdirDir(input string) (string, error) {
+	normalizedInput := strings.TrimSpace(input)
+	if normalizedInput == "" {
+		return "", fmt.Errorf("%w %q", ErrInvalidWorktreeSubdirDir, input)
+	}
+
+	if filepath.IsAbs(normalizedInput) {
+		return "", fmt.Errorf("%w %q", ErrInvalidWorktreeSubdirDir, input)
+	}
+
+	if normalizedInput == "." || normalizedInput == ".." {
+		return "", fmt.Errorf("%w %q", ErrInvalidWorktreeSubdirDir, input)
+	}
+
+	if strings.Contains(normalizedInput, "/") || strings.Contains(normalizedInput, "\\") {
+		return "", fmt.Errorf("%w %q", ErrInvalidWorktreeSubdirDir, input)
+	}
+
+	return normalizedInput, nil
+}
+
 func ValidateRuntimeMatchStrategy(strategy MatchStrategy) error {
 	if strategy == "" {
 		return ErrUnresolvedRuntimeMatchStrategy
@@ -199,6 +224,10 @@ func MergeLayerConfigs(layers ...LayerConfig) RuntimeConfig {
 			runtimeConfig.Worktree.SiblingFormat = *layer.Worktree.SiblingFormat
 		}
 
+		if layer.Worktree.SubdirDir != nil {
+			runtimeConfig.Worktree.SubdirDir = *layer.Worktree.SubdirDir
+		}
+
 		if layer.Worktree.Slugify != nil {
 			runtimeConfig.Worktree.Slugify = *layer.Worktree.Slugify
 		}
@@ -233,6 +262,15 @@ func normalizeLayerConfig(layerConfig LayerConfig) (LayerConfig, error) {
 		}
 
 		layerConfig.Worktree.SiblingFormat = stringPointer(normalizedSiblingFormat)
+	}
+
+	if layerConfig.Worktree.SubdirDir != nil {
+		normalizedSubdirDir, err := ParseWorktreeSubdirDir(*layerConfig.Worktree.SubdirDir)
+		if err != nil {
+			return LayerConfig{}, err
+		}
+
+		layerConfig.Worktree.SubdirDir = stringPointer(normalizedSubdirDir)
 	}
 
 	return layerConfig, nil

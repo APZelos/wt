@@ -29,6 +29,7 @@ func buildCLI() (*cobra.Command, error) {
 			git.Deps{Runner: &git.ExecRunner{}, Logger: runtimeLogger},
 			git.Options{
 				SiblingFormat: runtimeConfig.Worktree.SiblingFormat,
+				SubdirDir:     runtimeConfig.Worktree.SubdirDir,
 				Slugify:       runtimeConfig.Worktree.Slugify,
 			},
 		)

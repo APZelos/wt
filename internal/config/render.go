@@ -26,10 +26,12 @@ func RenderRuntimeConfigTOML(runtimeConfig RuntimeConfig) (string, error) {
 	}
 
 	normalizedSiblingFormat := strings.TrimSpace(runtimeConfig.Worktree.SiblingFormat)
-	if runtimeConfig.Worktree.Layout != "" || normalizedSiblingFormat != "" || runtimeConfig.Worktree.Slugify {
+	normalizedSubdirDir := strings.TrimSpace(runtimeConfig.Worktree.SubdirDir)
+	if runtimeConfig.Worktree.Layout != "" || normalizedSiblingFormat != "" || normalizedSubdirDir != "" || runtimeConfig.Worktree.Slugify {
 		publicConfig.Worktree = &worktreeRuntimeConfigPublicView{
 			Layout:        runtimeConfig.Worktree.Layout,
 			SiblingFormat: normalizedSiblingFormat,
+			SubdirDir:     normalizedSubdirDir,
 			Slugify:       runtimeConfig.Worktree.Slugify,
 		}
 	}
@@ -62,5 +64,6 @@ type matchRuntimeConfigPublicView struct {
 type worktreeRuntimeConfigPublicView struct {
 	Layout        wt.WorktreeLayout `toml:"layout,omitempty"`
 	SiblingFormat string            `toml:"sibling_format,omitempty"`
+	SubdirDir     string            `toml:"subdir_dir,omitempty"`
 	Slugify       bool              `toml:"slugify,omitempty"`
 }

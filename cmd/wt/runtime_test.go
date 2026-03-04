@@ -205,6 +205,15 @@ func Test_Runtime_Config(t *testing.T) {
 		assert.Empty(t, runtimeConfig.Worktree.Layout)
 	})
 
+	t.Run("should keep worktree subdir directory unresolved when no source overrides it", func(t *testing.T) {
+		setWorkingDirectory(t, t.TempDir())
+
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.Empty(t, runtimeConfig.Worktree.SubdirDir)
+	})
+
 	t.Run("should keep worktree slugify disabled when no source overrides it", func(t *testing.T) {
 		setWorkingDirectory(t, t.TempDir())
 
@@ -378,6 +387,20 @@ func Test_Runtime_Config(t *testing.T) {
 		assert.True(t, runtimeConfig.Worktree.Slugify)
 	})
 
+	t.Run("should load worktree subdir directory from local config file in repository root", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		writeLocalConfig(t, repositoryRoot, "[worktree]\nsubdir_dir = \".wt\"\n")
+
+		nestedDirectory := filepath.Join(repositoryRoot, "nested", "deeper")
+		require.NoError(t, os.MkdirAll(nestedDirectory, 0o755))
+		setWorkingDirectory(t, nestedDirectory)
+
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.Equal(t, ".wt", runtimeConfig.Worktree.SubdirDir)
+	})
+
 	t.Run("should load debug setting from global config file when local source is unavailable", func(t *testing.T) {
 		outsideRepositoryDirectory := t.TempDir()
 		setWorkingDirectory(t, outsideRepositoryDirectory)
@@ -404,6 +427,20 @@ func Test_Runtime_Config(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.True(t, runtimeConfig.Worktree.Slugify)
+	})
+
+	t.Run("should load worktree subdir directory from global config file when local source is unavailable", func(t *testing.T) {
+		outsideRepositoryDirectory := t.TempDir()
+		setWorkingDirectory(t, outsideRepositoryDirectory)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		writeGlobalConfig(t, globalConfigHome, "[worktree]\nsubdir_dir = \".trees\"\n")
+
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.Equal(t, ".trees", runtimeConfig.Worktree.SubdirDir)
 	})
 
 	t.Run("should allow local config value to override global config value", func(t *testing.T) {
@@ -464,6 +501,21 @@ func Test_Runtime_Config(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.False(t, runtimeConfig.Worktree.Slugify)
+	})
+
+	t.Run("should allow local worktree subdir directory to override global worktree subdir directory", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		writeLocalConfig(t, repositoryRoot, "[worktree]\nsubdir_dir = \".wt\"\n")
+		setWorkingDirectory(t, repositoryRoot)
+
+		globalConfigHome := t.TempDir()
+		t.Setenv(xdgConfigHomeEnvironmentName, globalConfigHome)
+		writeGlobalConfig(t, globalConfigHome, "[worktree]\nsubdir_dir = \".worktrees\"\n")
+
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.Equal(t, ".wt", runtimeConfig.Worktree.SubdirDir)
 	})
 
 	t.Run("should allow flag value to override global and local config values", func(t *testing.T) {
@@ -677,6 +729,18 @@ func Test_Runtime_Config(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.True(t, runtimeConfig.Worktree.Slugify)
+	})
+
+	t.Run("should prioritize linked worktree local subdir directory over primary worktree local subdir directory", func(t *testing.T) {
+		primaryWorktreeDirectory, linkedWorktreeDirectory := createLinkedWorktreeLayout(t)
+		writeLocalConfig(t, primaryWorktreeDirectory, "[worktree]\nsubdir_dir = \".worktrees\"\n")
+		writeLocalConfig(t, linkedWorktreeDirectory, "[worktree]\nsubdir_dir = \".wt\"\n")
+		setWorkingDirectory(t, linkedWorktreeDirectory)
+
+		runtimeConfig, err := NewRuntime().Config(t.Context(), newRuntimeConfigCommand(t))
+
+		require.NoError(t, err)
+		assert.Equal(t, ".wt", runtimeConfig.Worktree.SubdirDir)
 	})
 }
 
