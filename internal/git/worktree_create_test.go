@@ -465,6 +465,97 @@ func Test_CreateWorktreeForBranchCandidate(t *testing.T) {
 	})
 }
 
+func Test_CreateWorktreeForNewBranch(t *testing.T) {
+	t.Run("should create new-branch worktree in sibling layout anchored to primary worktree", func(t *testing.T) {
+		runner := new(MockRunner)
+		workspaceDirectory := filepath.Join(string(filepath.Separator), "Users", "me", "console")
+		primaryWorktreeRoot := filepath.Join(workspaceDirectory, "main")
+		expectedWorktreePath := filepath.Join(workspaceDirectory, "main-feature", "login")
+
+		expectPrimaryWorktreeRootResolution(runner, primaryWorktreeRoot, ".git")
+		runner.On("Run", mock.Anything, []string{"worktree", "add", "-b", "feature/login", expectedWorktreePath, "main"}).Return("", "", nil).Once()
+
+		gitClient := mustNewGitClient(t, runner)
+
+		worktreePath, err := gitClient.CreateWorktreeForNewBranch(t.Context(), "feature/login", "main", wt.WorktreeLayoutSibling)
+
+		require.NoError(t, err)
+		assert.Equal(t, expectedWorktreePath, worktreePath)
+		runner.AssertExpectations(t)
+	})
+
+	t.Run("should create new-branch worktree in subdir layout with configured options", func(t *testing.T) {
+		runner := new(MockRunner)
+		primaryWorktreeRoot := filepath.Join(string(filepath.Separator), "Users", "me", "console", "main")
+		expectedWorktreePath := filepath.Join(primaryWorktreeRoot, ".trees", "feature-login")
+
+		expectPrimaryWorktreeRootResolution(runner, primaryWorktreeRoot, ".git")
+		runner.On("Run", mock.Anything, []string{"worktree", "add", "-b", "feature/login", expectedWorktreePath, "origin/main"}).Return("", "", nil).Once()
+
+		gitClient := mustNewGitClientWithOptions(t, runner, git.Options{SubdirDir: ".trees", Slugify: true})
+
+		worktreePath, err := gitClient.CreateWorktreeForNewBranch(t.Context(), "feature/login", "origin/main", wt.WorktreeLayoutSubdir)
+
+		require.NoError(t, err)
+		assert.Equal(t, expectedWorktreePath, worktreePath)
+		runner.AssertExpectations(t)
+	})
+
+	t.Run("should return error when worktree name is empty", func(t *testing.T) {
+		runner := new(MockRunner)
+		gitClient := mustNewGitClient(t, runner)
+
+		worktreePath, err := gitClient.CreateWorktreeForNewBranch(t.Context(), "   ", "main", wt.WorktreeLayoutSibling)
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, git.ErrCreateWorktreeNameRequired)
+		assert.Empty(t, worktreePath)
+	})
+
+	t.Run("should return error when base branch is empty", func(t *testing.T) {
+		runner := new(MockRunner)
+		gitClient := mustNewGitClient(t, runner)
+
+		worktreePath, err := gitClient.CreateWorktreeForNewBranch(t.Context(), "feature/login", "   ", wt.WorktreeLayoutSibling)
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, git.ErrCreateWorktreeBaseBranchRequired)
+		assert.Empty(t, worktreePath)
+	})
+
+	t.Run("should return error when layout is unsupported", func(t *testing.T) {
+		runner := new(MockRunner)
+		gitClient := mustNewGitClient(t, runner)
+
+		worktreePath, err := gitClient.CreateWorktreeForNewBranch(t.Context(), "feature/login", "main", wt.WorktreeLayout("unsupported"))
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, git.ErrUnsupportedWorktreeLayout)
+		assert.Empty(t, worktreePath)
+	})
+
+	t.Run("should return command error when worktree add fails", func(t *testing.T) {
+		runner := new(MockRunner)
+		workspaceDirectory := filepath.Join(string(filepath.Separator), "Users", "me", "console")
+		primaryWorktreeRoot := filepath.Join(workspaceDirectory, "main")
+		expectedWorktreePath := filepath.Join(workspaceDirectory, "main-feature", "login")
+		commandErr := errors.New("git worktree add failed")
+
+		expectPrimaryWorktreeRootResolution(runner, primaryWorktreeRoot, ".git")
+		runner.On("Run", mock.Anything, []string{"worktree", "add", "-b", "feature/login", expectedWorktreePath, "main"}).Return("", "", commandErr).Once()
+
+		gitClient := mustNewGitClient(t, runner)
+
+		worktreePath, err := gitClient.CreateWorktreeForNewBranch(t.Context(), "feature/login", "main", wt.WorktreeLayoutSibling)
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "git worktree add")
+		assert.ErrorIs(t, err, commandErr)
+		assert.Empty(t, worktreePath)
+		runner.AssertExpectations(t)
+	})
+}
+
 func mustNewGitClient(t *testing.T, runner *MockRunner) *git.Client {
 	t.Helper()
 

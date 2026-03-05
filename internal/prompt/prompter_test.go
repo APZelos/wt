@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/bubbles/key"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -58,6 +59,23 @@ func Test_Prompter_SelectOne(t *testing.T) {
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrInteractivePromptRequired)
 		assert.Empty(t, selectedValue)
+	})
+}
+
+func Test_Prompter_TextInput(t *testing.T) {
+	t.Run("should return error when prompt io is not interactive", func(t *testing.T) {
+		prompter, err := New(Deps{Input: bytes.NewBufferString("value\n"), Output: &bytes.Buffer{}})
+		require.NoError(t, err)
+
+		value, err := prompter.TextInput(t.Context(), TextInputPrompt{
+			Message:      "Worktree name",
+			DefaultValue: "feature/login",
+			Required:     true,
+		})
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, ErrInteractivePromptRequired)
+		assert.Empty(t, value)
 	})
 }
 
@@ -127,6 +145,31 @@ func Test_resolveSelectOnePrompt(t *testing.T) {
 			HelpHint:     "? for controls",
 			ExpandedHelp: "full help",
 			Options:      []SelectOneOption{{Value: "sibling", Label: "sibling dir"}},
+		}, resolvedPrompt)
+	})
+}
+
+func Test_resolveTextInputPrompt(t *testing.T) {
+	t.Run("should return error when message is empty", func(t *testing.T) {
+		resolvedPrompt, err := resolveTextInputPrompt(TextInputPrompt{Message: "   "})
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, ErrTextInputPromptMessageRequired)
+		assert.Equal(t, TextInputPrompt{}, resolvedPrompt)
+	})
+
+	t.Run("should normalize message and default value by trimming spaces", func(t *testing.T) {
+		resolvedPrompt, err := resolveTextInputPrompt(TextInputPrompt{
+			Message:      "  Worktree name  ",
+			DefaultValue: "  feature/login  ",
+			Required:     true,
+		})
+
+		require.NoError(t, err)
+		assert.Equal(t, TextInputPrompt{
+			Message:      "Worktree name",
+			DefaultValue: "feature/login",
+			Required:     true,
 		}, resolvedPrompt)
 	})
 }
@@ -323,6 +366,55 @@ func Test_selectOnePromptModel_View(t *testing.T) {
 	})
 }
 
+func Test_textInputPromptModel_Update(t *testing.T) {
+	t.Run("should keep prompt open when required input is empty and enter is pressed", func(t *testing.T) {
+		model := testTextInputPromptModel(TextInputPrompt{Message: "Worktree name", Required: true})
+
+		_, command := model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+
+		assert.Equal(t, textInputPromptRequiredMessage, model.validationError)
+		assert.Nil(t, command)
+	})
+
+	t.Run("should accept default value on enter when required input has default", func(t *testing.T) {
+		model := testTextInputPromptModel(TextInputPrompt{Message: "Base branch", DefaultValue: "main", Required: true})
+
+		_, command := model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+
+		assert.Empty(t, model.validationError)
+		assert.NotNil(t, command)
+	})
+
+	t.Run("should cancel prompt when escape is pressed", func(t *testing.T) {
+		model := testTextInputPromptModel(TextInputPrompt{Message: "Base branch", Required: true})
+
+		_, command := model.Update(tea.KeyMsg{Type: tea.KeyEsc})
+
+		assert.True(t, model.cancelled)
+		assert.NotNil(t, command)
+	})
+}
+
+func Test_textInputPromptModel_View(t *testing.T) {
+	t.Run("should render message and default input value", func(t *testing.T) {
+		model := testTextInputPromptModel(TextInputPrompt{Message: "Base branch", DefaultValue: "main", Required: true})
+
+		output := stripANSIEscapeCodes(model.View())
+
+		assert.Contains(t, output, "Base branch")
+		assert.Contains(t, output, "main")
+	})
+
+	t.Run("should render validation error when value is required", func(t *testing.T) {
+		model := testTextInputPromptModel(TextInputPrompt{Message: "Worktree name", Required: true})
+		model.validationError = textInputPromptRequiredMessage
+
+		output := stripANSIEscapeCodes(model.View())
+
+		assert.Contains(t, output, textInputPromptRequiredMessage)
+	})
+}
+
 func testConfirmPromptModel(promptInput ConfirmPrompt) *confirmPromptModel {
 	return &confirmPromptModel{
 		message:    promptInput.Message,
@@ -354,6 +446,22 @@ func testSelectOnePromptModel(promptInput SelectOnePrompt) *selectOnePromptModel
 			confirm: key.NewBinding(key.WithKeys("enter")),
 			cancel:  key.NewBinding(key.WithKeys("ctrl+c", "esc")),
 			help:    key.NewBinding(key.WithKeys("?")),
+		},
+	}
+}
+
+func testTextInputPromptModel(promptInput TextInputPrompt) *textInputPromptModel {
+	inputModel := textinput.New()
+	inputModel.Focus()
+	inputModel.SetValue(promptInput.DefaultValue)
+
+	return &textInputPromptModel{
+		message:  promptInput.Message,
+		required: promptInput.Required,
+		input:    inputModel,
+		keyMap: textInputPromptKeyMap{
+			confirm: key.NewBinding(key.WithKeys("enter")),
+			cancel:  key.NewBinding(key.WithKeys("ctrl+c", "esc")),
 		},
 	}
 }

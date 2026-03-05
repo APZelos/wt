@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/apzelos/wt/internal/command"
 	"github.com/apzelos/wt/internal/prompt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -31,6 +32,17 @@ func Test_BuildCLI(t *testing.T) {
 		strategyFlag := cmd.PersistentFlags().Lookup(matchStrategyFlagName)
 		require.NotNil(t, strategyFlag)
 		assert.Equal(t, "string", strategyFlag.Value.Type())
+	})
+
+	t.Run("should register create flag on root command", func(t *testing.T) {
+		cmd, err := buildCLI()
+
+		require.NoError(t, err)
+
+		createFlag := cmd.Flags().Lookup(createFlagName)
+		require.NotNil(t, createFlag)
+		assert.Equal(t, createFlagShort, createFlag.Shorthand)
+		assert.Equal(t, "bool", createFlag.Value.Type())
 	})
 
 	t.Run("should include init, version, and config subcommands when cli is built", func(t *testing.T) {
@@ -122,6 +134,79 @@ func Test_BuildCLI(t *testing.T) {
 		require.NoError(t, err)
 
 		stdout, stderr, err := executeCommand(cmd, "feature/login")
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, prompt.ErrInteractivePromptRequired)
+		assert.Empty(t, stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should return exact worktree path in create mode without interactive prompts", func(t *testing.T) {
+		primaryWorktreeDirectory, _ := createLinkedWorktreeLayout(t)
+		setWorkingDirectory(t, primaryWorktreeDirectory)
+		expectedWorktreePath := mustResolvePath(t, primaryWorktreeDirectory)
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "--create", "main")
+
+		require.NoError(t, err)
+		assert.Equal(t, expectedWorktreePath+"\n", stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should return explicit error for exact local branch in create mode", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		runGitCommand(t, repositoryRoot, "-c", "user.name=CLI Test", "-c", "user.email=cli-test@example.com", "commit", "--allow-empty", "-m", "init")
+		runGitCommand(t, repositoryRoot, "branch", "feature/login")
+		setWorkingDirectory(t, repositoryRoot)
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "--create", "feature/login")
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, command.ErrRootCreateModeExactBranchExists)
+		assert.Empty(t, stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should return explicit error for exact remote branch in create mode", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		runGitCommand(t, repositoryRoot, "-c", "user.name=CLI Test", "-c", "user.email=cli-test@example.com", "commit", "--allow-empty", "-m", "init")
+
+		remoteRepositoryRoot := filepath.Join(t.TempDir(), "remote.git")
+		require.NoError(t, os.MkdirAll(remoteRepositoryRoot, 0o755))
+		runGitCommand(t, remoteRepositoryRoot, "init", "--bare")
+
+		runGitCommand(t, repositoryRoot, "remote", "add", "origin", remoteRepositoryRoot)
+		runGitCommand(t, repositoryRoot, "branch", "feature/remote-only")
+		runGitCommand(t, repositoryRoot, "push", "-u", "origin", "feature/remote-only")
+		runGitCommand(t, repositoryRoot, "branch", "-D", "feature/remote-only")
+		setWorkingDirectory(t, repositoryRoot)
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "--create", "feature/remote-only")
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, command.ErrRootCreateModeExactBranchExists)
+		assert.Empty(t, stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("should return non-interactive prompt error when create mode has no exact match", func(t *testing.T) {
+		repositoryRoot := createRepository(t)
+		runGitCommand(t, repositoryRoot, "-c", "user.name=CLI Test", "-c", "user.email=cli-test@example.com", "commit", "--allow-empty", "-m", "init")
+		setWorkingDirectory(t, repositoryRoot)
+
+		cmd, err := buildCLI()
+		require.NoError(t, err)
+
+		stdout, stderr, err := executeCommand(cmd, "--create", "brand-new-feature")
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, prompt.ErrInteractivePromptRequired)

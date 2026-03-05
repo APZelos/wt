@@ -21,6 +21,8 @@ var (
 	ErrRemoteBranchTargetRequired       = errors.New("remote branch target is required")
 	ErrRemoteBranchCollisionKeyRequired = errors.New("remote branch collision key is required")
 	ErrUnsupportedBranchCandidateType   = errors.New("unsupported branch candidate type")
+	ErrCreateWorktreeNameRequired       = errors.New("create worktree name is required")
+	ErrCreateWorktreeBaseBranchRequired = errors.New("create worktree base branch is required")
 	ErrWorktreeLayoutRequired           = errors.New("worktree layout is required")
 	ErrUnsupportedWorktreeLayout        = errors.New("unsupported worktree layout")
 	ErrBranchNameRequired               = errors.New("branch name is required")
@@ -48,12 +50,8 @@ func (client *Client) CreateWorktreeForBranchCandidate(ctx context.Context, cand
 		return "", err
 	}
 
-	switch layout {
-	case wt.WorktreeLayout(""):
-		return "", ErrWorktreeLayoutRequired
-	case wt.WorktreeLayoutSibling, wt.WorktreeLayoutSubdir:
-	default:
-		return "", fmt.Errorf("%w %q", ErrUnsupportedWorktreeLayout, layout)
+	if err := validateCreateWorktreeLayout(layout); err != nil {
+		return "", err
 	}
 
 	primaryWorktreeRoot, err := client.resolvePrimaryWorktreeRoot(ctx)
@@ -72,20 +70,53 @@ func (client *Client) CreateWorktreeForBranchCandidate(ctx context.Context, cand
 	}
 
 	commandArguments := buildWorktreeAddCommandArguments(worktreePath, branchName, branchTarget, trackRemoteBranch)
-	commandSummary := strings.Join(commandArguments, " ")
-
-	client.logger.Debug("running git command: git %s", commandSummary)
-
-	_, stderr, err := client.runner.Run(ctx, commandArguments...)
-
-	stderrOutput := strings.TrimSpace(string(stderr))
-	if stderrOutput != "" {
-		client.logger.Debug("git worktree add stderr: %s", stderrOutput)
+	if err := client.runWorktreeAddCommand(ctx, commandArguments); err != nil {
+		return "", err
 	}
 
+	client.logger.Debug("created worktree at %s", worktreePath)
+
+	return worktreePath, nil
+}
+
+func (client *Client) CreateWorktreeForNewBranch(
+	ctx context.Context,
+	worktreeName string,
+	baseBranch string,
+	layout wt.WorktreeLayout,
+) (string, error) {
+	normalizedWorktreeName := normalizeBranchName(worktreeName)
+	if normalizedWorktreeName == "" {
+		return "", ErrCreateWorktreeNameRequired
+	}
+
+	normalizedBaseBranch := normalizeBranchName(baseBranch)
+	if normalizedBaseBranch == "" {
+		return "", ErrCreateWorktreeBaseBranchRequired
+	}
+
+	if err := validateCreateWorktreeLayout(layout); err != nil {
+		return "", err
+	}
+
+	primaryWorktreeRoot, err := client.resolvePrimaryWorktreeRoot(ctx)
 	if err != nil {
-		client.logger.Error("git command failed: git %s: %v", commandSummary, err)
-		return "", fmt.Errorf("git %s: %w", commandSummary, err)
+		return "", err
+	}
+
+	worktreePath, err := resolveWorktreePath(primaryWorktreeRoot, normalizedWorktreeName, worktreePathOptions{
+		layout:        layout,
+		siblingFormat: client.siblingFormat,
+		subdirDir:     client.subdirDir,
+		slugify:       client.slugify,
+	})
+	if err != nil {
+		return "", err
+	}
+
+	commandArguments := []string{"worktree", "add", "-b", normalizedWorktreeName, worktreePath, normalizedBaseBranch}
+	if err := client.runWorktreeAddCommand(ctx, commandArguments); err != nil {
+		return "", err
 	}
 
 	client.logger.Debug("created worktree at %s", worktreePath)
@@ -116,6 +147,37 @@ func resolveBranchCandidate(candidate wt.Candidate) (string, string, bool, error
 	default:
 		return "", "", false, fmt.Errorf("%w %q", ErrUnsupportedBranchCandidateType, candidate.Type)
 	}
+}
+
+func validateCreateWorktreeLayout(layout wt.WorktreeLayout) error {
+	switch layout {
+	case wt.WorktreeLayout(""):
+		return ErrWorktreeLayoutRequired
+	case wt.WorktreeLayoutSibling, wt.WorktreeLayoutSubdir:
+		return nil
+	default:
+		return fmt.Errorf("%w %q", ErrUnsupportedWorktreeLayout, layout)
+	}
+}
+
+func (client *Client) runWorktreeAddCommand(ctx context.Context, commandArguments []string) error {
+	commandSummary := strings.Join(commandArguments, " ")
+
+	client.logger.Debug("running git command: git %s", commandSummary)
+
+	_, stderr, err := client.runner.Run(ctx, commandArguments...)
+
+	stderrOutput := strings.TrimSpace(string(stderr))
+	if stderrOutput != "" {
+		client.logger.Debug("git worktree add stderr: %s", stderrOutput)
+	}
+
+	if err != nil {
+		client.logger.Error("git command failed: git %s: %v", commandSummary, err)
+		return fmt.Errorf("git %s: %w", commandSummary, err)
+	}
+
+	return nil
 }
 
 func (client *Client) resolvePrimaryWorktreeRoot(ctx context.Context) (string, error) {
